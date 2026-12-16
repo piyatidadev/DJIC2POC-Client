@@ -6,3 +6,4 @@ coverage
 *.md
 .gitlab-ci.yml
 .npm
+.env*.local
