@@ -29,10 +29,14 @@ Toolkit + RTK Query. Backend and deployment:
 
 ```sh
 npm install
-npm run dev          # http://localhost:3000, /api/* → C2_API_ORIGIN (default http://localhost:8080)
+npm run dev          # http://localhost:3000, /api/* → C2_API_ORIGIN
 npm test             # vitest
 npm run lint && npm run typecheck
 ```
+
+`C2_API_ORIGIN` comes from `.env.development` (committed, default
+`http://localhost:8080`). Override it on your machine in `.env.local`,
+which is git-ignored.
 
 The full stack (Traefik, c2-server, Postgres, Redis, this app) runs from the
 Api repo's `deploy/compose.dev.yaml`.
