@@ -20,6 +20,10 @@ Toolkit + RTK Query. Backend and deployment:
 - Live map `/live` (every role): approved aircraft and controllers on the
   map from the c2-server WebSocket, heading arrows, the current flight's
   track, and a device list with mode, height, speed and battery
+- Fleet page `/fleet` (every role; changes are admin only): pairing codes with
+  QR, approve / reject / suspend / enable, callsign and capability, last seen,
+  pairing history. Admins see a badge on the menu and a notice on every
+  screen when a new device waits for approval
 - Pilot 2 H5 page `/pilot` (no login; opened inside DJI Pilot 2 on the
   controller): pairing code → bind → hands the login to Pilot 2
 
@@ -90,7 +94,7 @@ src/features/users/       admin user endpoints
 src/features/media/       photos page: endpoints, filters, grid, map, detail
 src/features/live/        live map: WebSocket client, store, map, device list
 src/features/pilot/       Pilot 2 JSBridge wrapper and /pilot-api calls
-src/features/fleet/       fleet device list endpoint
+src/features/fleet/       fleet page: endpoints, rules (actions per status), dialogs
 src/components/map/       BaseMap (MapLibre), shared by every map screen
 src/theme/                #001528 / #0A243F / #00B4D8, Poppins + Kanit
 ```

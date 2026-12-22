@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   AppBar,
+  Badge,
   Box,
   Button,
   Chip,
@@ -29,6 +30,7 @@ import SettingsIcon from "@mui/icons-material/Settings";
 import LogoutIcon from "@mui/icons-material/Logout";
 import { useLogoutMutation } from "@/features/auth/authApi";
 import { roleAtLeast, roleLabel, type Role } from "@/features/auth/types";
+import PendingNotice, { usePendingDevices } from "@/features/fleet/PendingNotice";
 import { useAppSelector } from "@/store/store";
 import { C2 } from "@/theme/theme";
 
@@ -37,7 +39,7 @@ const WIDTH = 220;
 // Screens from the design doc. Only those with `ready` are built so far.
 const NAV: { href: string; label: string; icon: ReactNode; min: Role; ready?: boolean }[] = [
   { href: "/live", label: "ปฏิบัติการ", icon: <MapIcon />, min: "viewer", ready: true },
-  { href: "/fleet", label: "Fleet", icon: <FlightIcon />, min: "viewer" },
+  { href: "/fleet", label: "Fleet", icon: <FlightIcon />, min: "viewer", ready: true },
   { href: "/media", label: "รูปภาพ", icon: <PhotoLibraryIcon />, min: "viewer", ready: true },
   { href: "/video", label: "ภาพสด", icon: <VideocamIcon />, min: "viewer" },
   { href: "/flights", label: "เที่ยวบิน", icon: <TimelineIcon />, min: "viewer" },
@@ -52,6 +54,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const router = useRouter();
   const [logout, { isLoading }] = useLogoutMutation();
+  const pending = usePendingDevices();
 
   const onLogout = async () => {
     await logout();
@@ -92,6 +95,11 @@ export default function AppShell({ children }: { children: ReactNode }) {
               >
                 <ListItemIcon sx={{ minWidth: 36 }}>{n.icon}</ListItemIcon>
                 <ListItemText primary={n.label} />
+                {n.href === "/fleet" && !!pending?.length && (
+                  <Tooltip title={`รออนุมัติ ${pending.length} เครื่อง`} placement="right">
+                    <Badge badgeContent={pending.length} color="warning" sx={{ mr: 1.5 }} aria-label={`รออนุมัติ ${pending.length} เครื่อง`} />
+                  </Tooltip>
+                )}
               </ListItemButton>
             );
             // Disabled items say why instead of disappearing (doc: UI แบบ C2).
@@ -105,10 +113,11 @@ export default function AppShell({ children }: { children: ReactNode }) {
           })}
         </List>
       </Drawer>
-      <Box component="main" sx={{ flex: 1, p: 3 }}>
+      <Box component="main" sx={{ flex: 1, minWidth: 0, p: 3 }}>
         <Toolbar variant="dense" />
         {children}
       </Box>
+      <PendingNotice pending={pending} />
     </Box>
   );
 }
