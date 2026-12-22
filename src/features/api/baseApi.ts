@@ -46,7 +46,7 @@ const baseQueryWithReauth: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQue
 export const baseApi = createApi({
   reducerPath: "api",
   baseQuery: baseQueryWithReauth,
-  tagTypes: ["Me", "User"],
+  tagTypes: ["Me", "User", "Media", "Device"],
   endpoints: () => ({}),
 });
 

@@ -13,6 +13,43 @@ Toolkit + RTK Query. Backend and deployment:
 - App shell with the C2 navigation; screens not built yet are shown
   disabled with the reason
 - Users and roles page (admin)
+- Photos page `/media` (every role): thumbnail grid, pins on the map,
+  filters by lens / drone / time / type / map box, metadata panel with
+  links to the original (presigned MinIO URLs from c2-server)
+
+- Live map `/live` (every role): approved aircraft and controllers on the
+  map from the c2-server WebSocket, heading arrows, the current flight's
+  track, and a device list with mode, height, speed and battery
+- Pilot 2 H5 page `/pilot` (no login; opened inside DJI Pilot 2 on the
+  controller): pairing code → bind → hands the login to Pilot 2
+
+## Live map
+
+`src/features/live`: `LiveSocket` trades the access token for a one-time
+ticket (`POST /api/v1/ws/ticket`) and keeps `GET /api/v1/ws` open with
+backoff; messages go into `LiveStore`, a plain object outside React. The
+map reads the store directly (markers moved with `setLngLat`, one GeoJSON
+update per animation frame), and the side list re-renders at most twice a
+second, so 5 updates/s per aircraft do not re-render React.
+
+In `npm run dev` the WebSocket goes straight to c2-server
+(`NEXT_PUBLIC_WS_ORIGIN` in `.env.development`), because Next.js rewrites
+do not carry WebSockets; behind Traefik it is the same origin.
+
+## Pilot H5 page
+
+`src/app/pilot` and `src/features/pilot` (typed JSBridge wrapper). The
+pilot enters `https://<C2 host>/pilot` in Pilot 2 → Cloud Service → Open
+Platform. Open `/pilot?mock=1` (optionally `&rc=SN&ac=SN`) in a desktop
+browser to run the flow with a stand-in bridge; the Api repo's `c2-sim`
+simulates the MQTT side.
+
+## Map
+
+`src/components/map/BaseMap.tsx` is the shared MapLibre map. Set
+`NEXT_PUBLIC_MAP_STYLE` to a style.json URL (e.g. our own offline tile
+server) at build time; without it the map uses OpenStreetMap raster tiles,
+which need internet.
 
 ## Auth model
 
@@ -29,7 +66,7 @@ Toolkit + RTK Query. Backend and deployment:
 
 ```sh
 npm install
-npm run dev          # http://localhost:3000, /api/* → C2_API_ORIGIN
+npm run dev          # http://localhost:3000, /api/* and /pilot-api/* → C2_API_ORIGIN
 npm test             # vitest
 npm run lint && npm run typecheck
 ```
@@ -50,5 +87,10 @@ src/components/           Providers, AppShell
 src/features/api/         RTK Query base + refresh single-flight
 src/features/auth/        slice, endpoints, types, useSession
 src/features/users/       admin user endpoints
+src/features/media/       photos page: endpoints, filters, grid, map, detail
+src/features/live/        live map: WebSocket client, store, map, device list
+src/features/pilot/       Pilot 2 JSBridge wrapper and /pilot-api calls
+src/features/fleet/       fleet device list endpoint
+src/components/map/       BaseMap (MapLibre), shared by every map screen
 src/theme/                #001528 / #0A243F / #00B4D8, Poppins + Kanit
 ```

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { refreshOnce } from "./refresh";
+import { REFRESH_LOCK, refreshOnce } from "./refresh";
 
 const session = {
   access_token: "a",
@@ -50,5 +50,49 @@ describe("refreshOnce", () => {
     const fetchFn = vi.fn(async () => new Response(JSON.stringify(session))) as unknown as typeof fetch;
     await refreshOnce(fetchFn);
     expect(fetchFn).toHaveBeenCalledWith("/api/v1/auth/refresh", { method: "POST", credentials: "same-origin" });
+  });
+
+  it("runs the request under the cross-tab Web Lock, one tab at a time", async () => {
+    // Fake navigator.locks: an exclusive lock queue like the browser's.
+    let tail = Promise.resolve();
+    const names: string[] = [];
+    const request = vi.fn((name: string, cb: () => Promise<unknown>) => {
+      names.push(name);
+      const run = tail.then(cb);
+      tail = run.then(
+        () => undefined,
+        () => undefined,
+      );
+      return run;
+    });
+    vi.stubGlobal("navigator", { locks: { request } });
+    try {
+      let active = 0;
+      let peak = 0;
+      const fetchFn = vi.fn(async () => {
+        active++;
+        peak = Math.max(peak, active);
+        await new Promise((r) => setTimeout(r, 5));
+        active--;
+        return new Response(JSON.stringify(session));
+      }) as unknown as typeof fetch;
+
+      // A second tab has its own module state, so model it by calling again
+      // after this tab's in-flight request was started.
+      const tabA = refreshOnce(fetchFn);
+      await Promise.resolve();
+      const tabB = (async () => {
+        await tabA.catch(() => null);
+        return refreshOnce(fetchFn);
+      })();
+      const [a, b] = await Promise.all([tabA, tabB]);
+      expect(a?.access_token).toBe("a");
+      expect(b?.access_token).toBe("a");
+      expect(names.every((n) => n === REFRESH_LOCK)).toBe(true);
+      expect(request).toHaveBeenCalledTimes(2);
+      expect(peak).toBe(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
