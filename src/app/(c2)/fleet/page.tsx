@@ -33,7 +33,7 @@ import { roleAtLeast } from "@/features/auth/types";
 import DeviceDialog from "@/features/fleet/DeviceDialog";
 import EnrollDialog from "@/features/fleet/EnrollDialog";
 import {
-  deviceName,
+  deviceLabel,
   useApproveDeviceMutation,
   useLatestTelemetryQuery,
   useListDevicesQuery,
@@ -84,7 +84,7 @@ function SuspendDialog({ device, onClose }: { device: Device; onClose: () => voi
   };
   return (
     <Dialog open onClose={onClose} maxWidth="xs">
-      <DialogTitle>ระงับ {deviceName(device, device.sn)}?</DialogTitle>
+      <DialogTitle>ระงับ {deviceLabel(device, device.sn)}?</DialogTitle>
       <DialogContent>
         {error && <Alert severity="error" sx={{ mb: 2 }}>{errorMessage(error)}</Alert>}
         <DialogContentText>
@@ -141,15 +141,15 @@ export default function FleetPage() {
           ))}
         </Tabs>
         <TableContainer>
-          <Table size="small" sx={{ "& th, & td": { whiteSpace: "nowrap" } }}>
+          <Table size="small" sx={{ "& th, & td": { whiteSpace: "nowrap", px: 1 } }}>
             <TableHead>
               <TableRow>
                 <TableCell>ชื่อเรียก</TableCell>
                 <TableCell>รุ่น / SN</TableCell>
-                <TableCell>จับคู่กับ</TableCell>
                 <TableCell>สถานะ</TableCell>
-                <TableCell>ทำได้</TableCell>
                 <TableCell>เห็นล่าสุด</TableCell>
+                <TableCell>ทำได้</TableCell>
+                <TableCell>จับคู่กับ</TableCell>
                 <TableCell />
               </TableRow>
             </TableHead>
@@ -183,9 +183,8 @@ export default function FleetPage() {
                         </div>
                       </Stack>
                     </TableCell>
-                    <TableCell>{d.linked_sn ? deviceName(bySN.get(d.linked_sn), d.linked_sn) : "—"}</TableCell>
                     <TableCell>
-                      <Stack direction="row" spacing={0.5}>
+                      <Stack spacing={0.5} alignItems="flex-start">
                         <Chip size="small" label={statusLabel[d.status]} color={statusColor[d.status]} />
                         {d.status === "active" && (
                           <Chip size="small" variant="outlined" label={l?.online ? "ออนไลน์" : "ออฟไลน์"}
@@ -193,8 +192,9 @@ export default function FleetPage() {
                         )}
                       </Stack>
                     </TableCell>
-                    <TableCell>{d.kind === "aircraft" ? capabilityLabel[d.capability] : "—"}</TableCell>
                     <TableCell>{ago(lastSeen(d, l), now)}</TableCell>
+                    <TableCell>{d.kind === "aircraft" ? capabilityLabel[d.capability] : "—"}</TableCell>
+                    <TableCell>{d.linked_sn ? deviceLabel(bySN.get(d.linked_sn), d.linked_sn) : "—"}</TableCell>
                     <TableCell align="right" sx={{ position: "sticky", right: 0, bgcolor: "background.paper" }}>
                       {isAdmin && actions.includes("review") && (
                         <Button size="small" variant="contained" onClick={() => setDialog({ kind: "device", sn: d.sn })}>ตรวจสอบ</Button>

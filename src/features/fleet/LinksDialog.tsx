@@ -14,7 +14,7 @@ import {
   TableRow,
 } from "@mui/material";
 import { errorMessage } from "@/features/api/baseApi";
-import { deviceName, useDeviceLinksQuery, type Device } from "./fleetApi";
+import { deviceLabel, useDeviceLinksQuery, type Device } from "./fleetApi";
 
 const fmt = (s: string) => new Date(s).toLocaleString("th-TH", { dateStyle: "short", timeStyle: "short" });
 
@@ -28,7 +28,7 @@ export default function LinksDialog({ device, bySN, onClose }: {
   const other = device.kind === "aircraft" ? "rc_sn" : "aircraft_sn";
   return (
     <Dialog open onClose={onClose} fullWidth maxWidth="sm">
-      <DialogTitle>ประวัติการจับคู่ · {deviceName(device, device.sn)}</DialogTitle>
+      <DialogTitle>ประวัติการจับคู่ · {deviceLabel(device, device.sn)}</DialogTitle>
       <DialogContent>
         {error && <Alert severity="error">{errorMessage(error)}</Alert>}
         <Table size="small">
@@ -44,7 +44,7 @@ export default function LinksDialog({ device, bySN, onClose }: {
             {data?.length === 0 && <TableRow><TableCell colSpan={3}>ยังไม่เคยจับคู่</TableCell></TableRow>}
             {data?.map((l) => (
               <TableRow key={l.id}>
-                <TableCell>{deviceName(bySN.get(l[other]), l[other])}</TableCell>
+                <TableCell>{deviceLabel(bySN.get(l[other]), l[other])}</TableCell>
                 <TableCell>{fmt(l.linked_at)}</TableCell>
                 <TableCell>{l.unlinked_at ? fmt(l.unlinked_at) : "จับคู่อยู่"}</TableCell>
               </TableRow>
