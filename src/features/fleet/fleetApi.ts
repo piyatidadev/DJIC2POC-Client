@@ -14,7 +14,7 @@ export interface Device {
   capability: Capability;
   firmware: string | null;
   linked_sn: string | null;
-  last_seen_at: string | null; // last update_topo; osd times come from /telemetry/latest
+  last_seen_at: string | null; // last update_topo, or last osd once offline; live osd times come from /telemetry/latest
   created_at: string;
   model: { key: string; name: string; known: boolean; max_capability: Capability };
 }
@@ -111,4 +111,9 @@ export const {
 /** Name to show for a device: callsign, else model, else SN. */
 export function deviceName(d: Device | undefined, sn: string): string {
   return d?.callsign || d?.model_name || sn;
+}
+
+/** Like deviceName, plus the SN when there is no callsign: many devices share a model. */
+export function deviceLabel(d: Device | undefined, sn: string): string {
+  return d?.callsign || (d?.model_name ? `${d.model_name} (${sn})` : sn);
 }
