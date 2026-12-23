@@ -22,7 +22,7 @@ interface Props {
   handle: RefObject<LiveMapHandle | null>;
 }
 
-const AIRCRAFT_SVG = `<svg viewBox="0 0 24 24" width="28" height="28"><path d="M12 2 L19 20 L12 16 L5 20 Z" fill="currentColor" stroke="#001528" stroke-width="1.5" stroke-linejoin="round"/></svg>`;
+export const AIRCRAFT_SVG = `<svg viewBox="0 0 24 24" width="28" height="28"><path d="M12 2 L19 20 L12 16 L5 20 Z" fill="currentColor" stroke="#001528" stroke-width="1.5" stroke-linejoin="round"/></svg>`;
 const RC_SVG = `<svg viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="7" fill="currentColor" stroke="#001528" stroke-width="2"/></svg>`;
 
 function color(l: Live): string {

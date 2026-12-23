@@ -20,6 +20,8 @@ Toolkit + RTK Query. Backend and deployment:
 - Live map `/live` (every role): approved aircraft and controllers on the
   map from the c2-server WebSocket, heading arrows, the current flight's
   track, and a device list with mode, height, speed and battery
+- Flights page `/flights` (every role): past flights, and for each one its track,
+  height graph and a slider to replay it
 - Fleet page `/fleet` (every role; changes are admin only): pairing codes with
   QR, approve / reject / suspend / enable, callsign and capability, last seen,
   pairing history. Admins see a badge on the menu and a notice on every
@@ -93,6 +95,7 @@ src/features/auth/        slice, endpoints, types, useSession
 src/features/users/       admin user endpoints
 src/features/media/       photos page: endpoints, filters, grid, map, detail
 src/features/live/        live map: WebSocket client, store, map, device list
+src/features/flights/     flights page: endpoints, track map, height graph, replay
 src/features/pilot/       Pilot 2 JSBridge wrapper and /pilot-api calls
 src/features/fleet/       fleet page: endpoints, rules (actions per status), dialogs
 src/components/map/       BaseMap (MapLibre), shared by every map screen

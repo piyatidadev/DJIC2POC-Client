@@ -42,7 +42,7 @@ const NAV: { href: string; label: string; icon: ReactNode; min: Role; ready?: bo
   { href: "/fleet", label: "Fleet", icon: <FlightIcon />, min: "viewer", ready: true },
   { href: "/media", label: "รูปภาพ", icon: <PhotoLibraryIcon />, min: "viewer", ready: true },
   { href: "/video", label: "ภาพสด", icon: <VideocamIcon />, min: "viewer" },
-  { href: "/flights", label: "เที่ยวบิน", icon: <TimelineIcon />, min: "viewer" },
+  { href: "/flights", label: "เที่ยวบิน", icon: <TimelineIcon />, min: "viewer", ready: true },
   { href: "/alerts", label: "แจ้งเตือน", icon: <WarningAmberIcon />, min: "viewer" },
   { href: "/zones", label: "เขตบิน", icon: <PolylineIcon />, min: "admin" },
   { href: "/audit", label: "Audit", icon: <FactCheckIcon />, min: "admin" },
