@@ -23,6 +23,14 @@ export function presetRange(p: TimePreset, now = new Date()): { from: string | n
   return { from: new Date(now.getTime() - hours * 3600_000).toISOString(), to: null };
 }
 
+/** datetime-local value ("2026-12-21T10:30") ↔ ISO, in the browser's zone. */
+export const toLocalInput = (iso: string | null) => {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+};
+export const fromLocalInput = (v: string) => (v ? new Date(v).toISOString() : null);
+
 export function formatBytes(n: number | null): string {
   if (n == null) return "—";
   const units = ["B", "KB", "MB", "GB"];

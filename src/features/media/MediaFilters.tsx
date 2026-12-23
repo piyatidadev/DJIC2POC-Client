@@ -12,16 +12,8 @@ import {
   ToggleButton,
   ToggleButtonGroup,
 } from "@mui/material";
-import { presetRange, type TimePreset } from "./query";
+import { fromLocalInput, presetRange, toLocalInput, type TimePreset } from "./query";
 import { LENSES, lensColor, lensLabel, type Lens, type MediaFacets, type MediaFilter } from "./types";
-
-/** datetime-local value ("2026-12-21T10:30") ↔ ISO, in the browser's zone. */
-const toLocalInput = (iso: string | null) => {
-  if (!iso) return "";
-  const d = new Date(iso);
-  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
-};
-const fromLocalInput = (v: string) => (v ? new Date(v).toISOString() : null);
 
 interface Props {
   filter: MediaFilter;

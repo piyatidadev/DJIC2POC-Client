@@ -45,7 +45,7 @@ const NAV: { href: string; label: string; icon: ReactNode; min: Role; ready?: bo
   { href: "/flights", label: "เที่ยวบิน", icon: <TimelineIcon />, min: "viewer", ready: true },
   { href: "/alerts", label: "แจ้งเตือน", icon: <WarningAmberIcon />, min: "viewer" },
   { href: "/zones", label: "เขตบิน", icon: <PolylineIcon />, min: "admin" },
-  { href: "/audit", label: "Audit", icon: <FactCheckIcon />, min: "admin" },
+  { href: "/audit", label: "Audit", icon: <FactCheckIcon />, min: "admin", ready: true },
   { href: "/settings/users", label: "ผู้ใช้", icon: <SettingsIcon />, min: "admin", ready: true },
 ];
 
