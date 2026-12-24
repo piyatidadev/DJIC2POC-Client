@@ -47,3 +47,21 @@ export function zoneBounds(zones: Zone[]): [LngLat, LngLat] {
   }
   return [[w, s], [e, n]];
 }
+
+/** Ray casting on the zone's one ring. */
+function contains({ coordinates: [ring] }: ZonePolygon, [x, y]: LngLat): boolean {
+  let inside = false;
+  for (let i = 1; i < ring.length; i++) {
+    const [[x1, y1], [x2, y2]] = [ring[i - 1], ring[i]];
+    if (y1 > y !== y2 > y && x < ((x2 - x1) * (y - y1)) / (y2 - y1) + x1) inside = !inside;
+  }
+  return inside;
+}
+
+/** Why flying at `pos` breaks the zones in force, or null. With no allowed zone drawn, only no-fly zones count. */
+export function zoneBreach(pos: LngLat, zones: Zone[]): string | null {
+  const nofly = zones.find((z) => z.kind === "nofly" && contains(z.geom, pos));
+  if (nofly) return `อยู่ในเขตห้ามบิน "${nofly.name}"`;
+  const allowed = zones.filter((z) => z.kind === "allow");
+  return allowed.length && !allowed.some((z) => contains(z.geom, pos)) ? "อยู่นอกเขตที่อนุญาต" : null;
+}

@@ -53,7 +53,7 @@ function AckCell({ alert, canAck }: { alert: DeviceAlert; canAck: boolean }) {
   );
 }
 
-/** แจ้งเตือน: HMS alarms and device events (doc: every role reads, operator acknowledges). */
+/** แจ้งเตือน: HMS alarms, device events and zone breaches (doc: every role reads, operator acknowledges). */
 export default function AlertsPage() {
   const canAck = roleAtLeast(useAppSelector((s) => s.auth.user?.role), "operator");
   const [level, setLevel] = useState<AlertLevel | null>(null);

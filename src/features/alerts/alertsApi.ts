@@ -8,7 +8,7 @@ export interface DeviceAlert {
   ts: string;
   sn: string;
   level: AlertLevel;
-  code: string; // DJI alarm code, or the event method
+  code: string; // DJI alarm code, the event method, or zone_nofly / zone_outside
   message: string;
   ack_by: string | null; // username
   ack_at: string | null;

@@ -7,6 +7,7 @@ import DronePanel from "@/features/live/DronePanel";
 import LiveMap, { type LiveMapHandle } from "@/features/live/LiveMap";
 import LivePanel from "@/features/live/LivePanel";
 import { useLive } from "@/features/live/LiveProvider";
+import ZoneNotice from "@/features/live/ZoneNotice";
 import { useMediaPointsQuery } from "@/features/media/mediaApi";
 import { emptyFilter } from "@/features/media/types";
 import { useListZonesQuery } from "@/features/zones/zonesApi";
@@ -89,6 +90,7 @@ export default function LivePage() {
       <Box sx={{ ...pane, order: { xs: 1, md: 0 }, borderLeft: { md: `1px solid ${C2.line}` } }}>
         <DronePanel store={live} device={device} names={names} />
       </Box>
+      <ZoneNotice store={live} zones={activeZones} names={names} />
     </Box>
   );
 }
