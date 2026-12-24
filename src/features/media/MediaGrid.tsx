@@ -23,7 +23,7 @@ interface Props {
 export default function MediaGrid({ items, selected, onSelect, hasMore, loadingMore, onMore }: Props) {
   return (
     <Box>
-      <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(170px, 1fr))", gap: 1 }}>
+      <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: 1.5 }}>
         {items.map((m) => {
           const on = m.id === selected;
           return (
@@ -37,11 +37,13 @@ export default function MediaGrid({ items, selected, onSelect, hasMore, loadingM
               sx={{
                 position: "relative",
                 aspectRatio: "4 / 3",
-                borderRadius: 1,
+                borderRadius: 1.25,
                 overflow: "hidden",
                 cursor: "pointer",
                 bgcolor: C2.bg,
-                outline: on ? `2px solid ${C2.accent}` : "1px solid rgba(148,163,184,0.18)",
+                outline: on ? `3px solid ${C2.accent}` : "none",
+                outlineOffset: 2,
+                "&:focus-visible": { outline: `3px solid ${C2.accent}` },
                 "&:hover .meta": { opacity: 1 },
               }}
             >
@@ -66,7 +68,7 @@ export default function MediaGrid({ items, selected, onSelect, hasMore, loadingM
               {m.lens && (
                 <Box
                   sx={{
-                    position: "absolute", top: 6, left: 6, px: 0.75, borderRadius: 0.5, fontSize: 11, fontWeight: 600,
+                    position: "absolute", top: 8, left: 8, px: 1, py: 0.25, borderRadius: 0.75, fontSize: 12, fontWeight: 600,
                     bgcolor: lensColor[m.lens], color: C2.bg,
                   }}
                 >

@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Box, Button, Chip, CircularProgress, Paper, Stack, Typography } from "@mui/material";
+import { Alert, Box, Button, Chip, CircularProgress, Stack, Typography } from "@mui/material";
 import PhotoLibraryIcon from "@mui/icons-material/PhotoLibrary";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import { errorMessage } from "@/features/api/baseApi";
-import MediaDetail from "@/features/media/MediaDetail";
+import MediaDetail, { DETAIL_WIDTH } from "@/features/media/MediaDetail";
 import MediaFilters from "@/features/media/MediaFilters";
 import MediaGrid from "@/features/media/MediaGrid";
 import MediaMap from "@/features/media/MediaMap";
@@ -55,17 +55,17 @@ export default function MediaPage() {
   const total = facets.data?.total ?? 0;
 
   return (
-    <Stack spacing={2} sx={{ height: "calc(100vh - 48px - 48px)", minHeight: 520 }}>
-      <Paper elevation={0} sx={{ p: 2 }}>
-        <Stack direction="row" sx={{ alignItems: "center", mb: 1.5, gap: 1 }}>
-          <Typography variant="h6" sx={{ flex: 1 }}>รูปภาพ</Typography>
-          {hasNew && (
-            <Chip color="primary" size="small" icon={<RefreshIcon />} label="มีไฟล์ใหม่ · โหลด" onClick={refresh} />
-          )}
-          <Typography variant="body2" color="text.secondary">
+    <Box sx={{ display: "flex", flexDirection: { xs: "column", lg: "row" }, height: { lg: "100vh" }, minHeight: 520 }}>
+      <Stack spacing={2.5} sx={{ flex: 1, minWidth: 0, p: 3, overflowY: { lg: "auto" } }}>
+        <Stack direction="row" useFlexGap sx={{ alignItems: "center", flexWrap: "wrap", columnGap: 2 }}>
+          <Typography variant="h5" component="h1">รูปภาพ</Typography>
+          <Typography color="text.secondary" sx={{ flex: 1 }}>
             ทั้งหมด {total.toLocaleString("th-TH")} ไฟล์
             {points.data && ` · ${pts.length.toLocaleString("th-TH")} หมุดบนแผนที่${points.data.truncated ? " (แสดง 5,000 ล่าสุด)" : ""}`}
           </Typography>
+          {hasNew && (
+            <Chip color="primary" icon={<RefreshIcon />} label="มีไฟล์ใหม่ · โหลด" onClick={refresh} />
+          )}
         </Stack>
         <MediaFilters
           filter={filter}
@@ -79,10 +79,7 @@ export default function MediaPage() {
           onInView={setInView}
           facets={facets.data}
         />
-      </Paper>
-
-      <Box sx={{ flex: 1, minHeight: 0, display: "flex", gap: 2 }}>
-        <Paper elevation={0} sx={{ flex: "1 1 50%", minWidth: 0, p: 1.5, overflowY: "auto" }}>
+        <div>
           {list.error ? (
             <Alert severity="error" action={<Button onClick={() => list.refetch()}>ลองใหม่</Button>}>
               {errorMessage(list.error)}
@@ -106,13 +103,14 @@ export default function MediaPage() {
               onMore={() => list.fetchNextPage()}
             />
           )}
-        </Paper>
+        </div>
+      </Stack>
 
-        <Paper elevation={0} sx={{ flex: "1 1 50%", minWidth: 280, p: 0.5 }}>
+      <Box sx={{ width: { lg: DETAIL_WIDTH }, flexShrink: 0, display: "flex", flexDirection: "column", bgcolor: "background.paper" }}>
+        <Box sx={{ flex: "1 1 0", minHeight: 260 }}>
           {points.error && <Alert severity="warning" sx={{ m: 1 }}>{errorMessage(points.error)}</Alert>}
           <MediaMap points={pts} selected={sel} onSelect={setSelected} onBounds={setBounds} flyTo={flyTo} />
-        </Paper>
-
+        </Box>
         {selected && (
           <MediaDetail
             id={selected}
@@ -121,6 +119,6 @@ export default function MediaPage() {
           />
         )}
       </Box>
-    </Stack>
+    </Box>
   );
 }

@@ -105,5 +105,5 @@ src/features/audit/       audit page: endpoint, action labels, detail text
 src/features/pilot/       Pilot 2 JSBridge wrapper and /pilot-api calls
 src/features/fleet/       fleet page: endpoints, rules (actions per status), dialogs
 src/components/map/       BaseMap (MapLibre), shared by every map screen
-src/theme/                #001528 / #0A243F / #00B4D8, Poppins + Kanit
+src/theme/                #001528 / #0A243F / #00B4D8, IBM Plex Sans Thai
 ```

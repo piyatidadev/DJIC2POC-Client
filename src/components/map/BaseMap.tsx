@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { Box, type SxProps, type Theme } from "@mui/material";
 import type { Map as MlMap, StyleSpecification } from "maplibre-gl";
+import { C2 } from "@/theme/theme";
 import "maplibre-gl/dist/maplibre-gl.css";
 
 /**
@@ -33,7 +34,13 @@ const OSM_STYLE: StyleSpecification = {
       attribution: "© OpenStreetMap contributors",
     },
   },
-  layers: [{ id: "osm", type: "raster", source: "osm" }],
+  // Swapped brightness turns the light OSM tiles dark, to match the console.
+  layers: [{
+    id: "osm",
+    type: "raster",
+    source: "osm",
+    paint: { "raster-brightness-min": 0.92, "raster-brightness-max": 0.1, "raster-saturation": -0.6, "raster-hue-rotate": 180 },
+  }],
 };
 
 export function mapStyle(): string | StyleSpecification {
@@ -74,5 +81,18 @@ export default function BaseMap({ center = DEFAULT_CENTER, zoom = 10, onLoad, sx
     };
   }, []);
 
-  return <Box ref={el} sx={{ width: "100%", height: "100%", minHeight: 240, borderRadius: 1, overflow: "hidden", ...sx }} />;
+  return (
+    <Box
+      ref={el}
+      sx={{
+        width: "100%", height: "100%", minHeight: 240, overflow: "hidden", bgcolor: C2.bg,
+        "& .maplibregl-ctrl-group": { bgcolor: C2.panel, "& button + button": { borderTopColor: C2.line } },
+        "& .maplibregl-ctrl-group .maplibregl-ctrl-icon": { filter: "invert(1)" },
+        "& .maplibregl-ctrl-attrib": { bgcolor: C2.panel, color: "#E8EEF5", "& a": { color: "inherit" } },
+        "& .maplibregl-ctrl-attrib-button": { filter: "invert(1)" },
+        "& .maplibregl-ctrl-scale": { bgcolor: "rgba(0,21,40,0.8)", color: "#E8EEF5", borderColor: C2.muted },
+        ...sx,
+      }}
+    />
+  );
 }

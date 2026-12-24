@@ -11,14 +11,13 @@ import {
 } from "@mui/material";
 import FlightIcon from "@mui/icons-material/Flight";
 import SettingsRemoteIcon from "@mui/icons-material/SettingsRemote";
-import BatteryStdIcon from "@mui/icons-material/BatteryStd";
 import { deviceName, type Device } from "@/features/fleet/fleetApi";
 import { C2 } from "@/theme/theme";
 import { linkState, type LiveStore } from "./liveStore";
 import { modeLabel, type Live } from "./types";
 
 /** Re-renders at most every `ms` when the store changes, and every `ms` anyway (stale times). */
-function useThrottledVersion(store: LiveStore, ms: number): number {
+export function useThrottledVersion(store: LiveStore, ms: number): number {
   const [tick, setTick] = useState(0);
   const version = useSyncExternalStore(
     (cb) => {
@@ -46,7 +45,7 @@ function useThrottledVersion(store: LiveStore, ms: number): number {
 
 const fmt = (v: number | undefined, unit: string, digits = 0) => (v == null ? "—" : `${v.toFixed(digits)} ${unit}`);
 
-function StatusChip({ l }: { l: Live | undefined }) {
+export function StatusChip({ l }: { l: Live | undefined }) {
   if (!l) return <Chip size="small" label="ไม่มีสัญญาณ" variant="outlined" />;
   const s = linkState(l);
   if (s === "offline") return <Chip size="small" label="ออฟไลน์" variant="outlined" />;
@@ -55,6 +54,8 @@ function StatusChip({ l }: { l: Live | undefined }) {
   const mode = l.mode_code != null ? (modeLabel[l.mode_code] ?? `โหมด ${l.mode_code}`) : l.airborne ? "บินอยู่" : "จอด";
   return <Chip size="small" label={mode} color={l.airborne ? "primary" : "success"} variant={l.airborne ? "filled" : "outlined"} />;
 }
+
+const GROUPS = ["กำลังบิน", "พร้อมใช้งาน", "รีโมต", "ออฟไลน์"] as const;
 
 interface Props {
   store: LiveStore;
@@ -82,82 +83,80 @@ export default function LivePanel({ store, devices, selected, onSelect }: Props)
     });
   const flying = store.all().filter((l) => l.kind === "aircraft" && l.airborne && linkState(l) !== "offline").length;
 
+  const groups = GROUPS.map((title) => ({
+    title,
+    rows: rows.filter(({ d, l }) => {
+      if (!l || linkState(l) === "offline") return title === "ออฟไลน์";
+      if ((d?.kind ?? l.kind) === "rc") return title === "รีโมต";
+      return title === (l.airborne ? "กำลังบิน" : "พร้อมใช้งาน");
+    }),
+  })).filter((g) => g.rows.length);
+
   return (
     <Box sx={{ display: "flex", flexDirection: "column", height: "100%" }}>
-      <Box sx={{ px: 2, py: 1.5, borderBottom: 1, borderColor: "divider" }}>
-        <Typography fontWeight={600}>อุปกรณ์</Typography>
-        <Typography variant="caption" color="text.secondary">
+      <Box sx={{ px: 2.5, pt: 2.5, pb: 1.5 }}>
+        <Typography variant="h6" component="h1">ปฏิบัติการ</Typography>
+        <Typography variant="body2" color="text.secondary">
           บินอยู่ {flying} ลำ · ทั้งหมด {rows.length} เครื่อง
         </Typography>
       </Box>
       {rows.length === 0 && (
-        <Typography variant="body2" color="text.secondary" sx={{ p: 2 }}>
-          ยังไม่มีอุปกรณ์ที่อนุมัติแล้ว เชื่อมรีโมตจาก Pilot 2 แล้วอนุมัติในหน้า Fleet
+        <Typography variant="body2" color="text.secondary" sx={{ px: 2.5, py: 2 }}>
+          ยังไม่มีอุปกรณ์ที่อนุมัติแล้ว เชื่อมรีโมตจาก Pilot 2 แล้วอนุมัติในหน้าอุปกรณ์
         </Typography>
       )}
-      <List dense disablePadding sx={{ overflowY: "auto", flex: 1 }}>
-        {rows.map(({ sn, d, l }) => {
-          const kind = d?.kind ?? l?.kind;
-          return (
-            <ListItemButton
-              key={sn}
-              selected={sn === selected}
-              onClick={() => onSelect(sn)}
-              disabled={!l || l.lat == null}
-              sx={{ display: "block", py: 1, borderBottom: 1, borderColor: "divider" }}
-            >
-              <Stack direction="row" spacing={1} alignItems="center">
-                {kind === "aircraft" ? (
-                  <FlightIcon fontSize="small" sx={{ color: l?.airborne ? C2.accent : C2.muted }} />
-                ) : (
-                  <SettingsRemoteIcon fontSize="small" sx={{ color: C2.muted }} />
-                )}
-                <Typography variant="body2" fontWeight={500} sx={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis" }}>
-                  {deviceName(d, sn)}
-                </Typography>
-                <StatusChip l={l} />
-              </Stack>
-              <Typography variant="caption" color="text.secondary" component="div" sx={{ pl: 3.5 }}>
-                {sn}
-                {d?.model_name && d.callsign ? ` · ${d.model_name}` : ""}
-              </Typography>
-              {l && kind === "aircraft" && (
-                <Stack direction="row" spacing={1.5} sx={{ pl: 3.5, mt: 0.5 }} flexWrap="wrap">
-                  <Metric label="สูง" value={fmt(l.elevation, "ม.")} />
-                  <Metric label="เร็ว" value={fmt(l.h_speed, "ม./วิ", 1)} />
-                  <Metric label="ห่างจุดขึ้น" value={fmt(l.home_distance, "ม.")} />
-                  <Stack direction="row" spacing={0.25} alignItems="center">
-                    <BatteryStdIcon sx={{ fontSize: 14, color: (l.battery ?? 100) <= 25 ? C2.danger : C2.muted }} />
-                    <Typography variant="caption">{fmt(l.battery, "%")}</Typography>
-                  </Stack>
-                </Stack>
-              )}
-              {l && kind === "rc" && (
-                <Stack direction="row" spacing={1.5} sx={{ pl: 3.5, mt: 0.5 }}>
-                  <Stack direction="row" spacing={0.25} alignItems="center">
-                    <BatteryStdIcon sx={{ fontSize: 14, color: C2.muted }} />
-                    <Typography variant="caption">{fmt(l.battery, "%")}</Typography>
-                  </Stack>
-                  {d?.linked_sn && (
-                    <Typography variant="caption" color="text.secondary">
-                      คู่กับ {deviceName(bySN.get(d.linked_sn), d.linked_sn)}
-                    </Typography>
-                  )}
-                </Stack>
-              )}
-            </ListItemButton>
-          );
-        })}
-      </List>
+      <Box sx={{ overflowY: "auto", flex: 1, px: 1.5, pb: 2 }}>
+        {groups.map((g) => (
+          <Box key={g.title} sx={{ mt: 1.5 }}>
+            <Typography variant="caption" component="h2" color="text.secondary" sx={{ m: 0, px: 1, pb: 0.5, fontWeight: 500 }}>{g.title}</Typography>
+            <List disablePadding>
+              {g.rows.map(({ sn, d, l }) => {
+                const kind = d?.kind ?? l?.kind;
+                const low = (l?.battery ?? 100) <= 25;
+                return (
+                  <ListItemButton
+                    key={sn}
+                    selected={sn === selected}
+                    onClick={() => onSelect(sn)}
+                    disabled={!l || l.lat == null}
+                    sx={{
+                      gap: 1.5, px: 1.5, py: 1, mb: 0.5, minHeight: 64, borderRadius: 1.25,
+                      "&.Mui-selected, &.Mui-selected:hover": { bgcolor: C2.raised },
+                      "&.Mui-disabled": { opacity: 0.65 },
+                    }}
+                  >
+                    {kind === "aircraft" ? (
+                      <FlightIcon fontSize="small" sx={{ color: l?.airborne ? C2.accent : C2.muted }} />
+                    ) : (
+                      <SettingsRemoteIcon fontSize="small" sx={{ color: C2.muted }} />
+                    )}
+                    <Box sx={{ flex: 1, minWidth: 0 }}>
+                      <Typography noWrap sx={{ fontWeight: 600, lineHeight: 1.4 }}>{deviceName(d, sn)}</Typography>
+                      <Typography variant="caption" color="text.secondary" component="div" noWrap>
+                        {sn}
+                        {d?.model_name && d.callsign ? ` · ${d.model_name}` : ""}
+                      </Typography>
+                      {l && kind === "rc" && d?.linked_sn && (
+                        <Typography variant="caption" color="text.secondary" component="div" noWrap>
+                          คู่กับ {deviceName(bySN.get(d.linked_sn), d.linked_sn)}
+                        </Typography>
+                      )}
+                    </Box>
+                    <Stack spacing={0.5} sx={{ alignItems: "flex-end", flexShrink: 0, fontVariantNumeric: "tabular-nums" }}>
+                      <StatusChip l={l} />
+                      {l && (
+                        <Typography variant="caption" color={low ? "error" : "text.secondary"}>
+                          {kind === "aircraft" && l.airborne ? `${fmt(l.elevation, "ม.")} · ` : ""}แบต {fmt(l.battery, "%")}
+                        </Typography>
+                      )}
+                    </Stack>
+                  </ListItemButton>
+                );
+              })}
+            </List>
+          </Box>
+        ))}
+      </Box>
     </Box>
-  );
-}
-
-function Metric({ label, value }: { label: string; value: string }) {
-  return (
-    <Typography variant="caption">
-      <Box component="span" sx={{ color: "text.secondary" }}>{label} </Box>
-      {value}
-    </Typography>
   );
 }

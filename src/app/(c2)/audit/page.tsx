@@ -32,7 +32,7 @@ const TYPES: [AuditType, string][] = [
   ["", "ทั้งหมด"],
   ["auth", "เข้าระบบ"],
   ["user", "ผู้ใช้"],
-  ["fleet", "Fleet"],
+  ["fleet", "อุปกรณ์"],
   ["zone", "เขตบิน"],
   ["denied", "ถูกปฏิเสธ"],
 ];
@@ -62,9 +62,9 @@ export default function AuditPage() {
   const rows = list.currentData?.pages.flatMap((p) => p.items) ?? [];
 
   return (
-    <Stack spacing={2}>
+    <Stack spacing={3}>
       <Stack direction="row" sx={{ alignItems: "center" }}>
-        <Typography variant="h6" sx={{ flex: 1 }}>บันทึกการกระทำ (Audit)</Typography>
+        <Typography variant="h5" component="h1" sx={{ flex: 1 }}>บันทึกการกระทำ (Audit)</Typography>
         <Button onClick={() => list.refetch()} disabled={list.isFetching}>รีเฟรช</Button>
       </Stack>
       <Stack direction="row" spacing={1.5} useFlexGap sx={{ flexWrap: "wrap", alignItems: "center" }}>
@@ -104,7 +104,7 @@ export default function AuditPage() {
         ))}
       </Stack>
       {list.error && <Alert severity="error">{errorMessage(list.error)}</Alert>}
-      <Paper elevation={0} sx={{ overflowX: "auto" }}>
+      <Paper elevation={0} sx={{ overflowX: "auto", borderRadius: 2 }}>
         {!list.currentData ? (
           !list.error && <Box sx={{ textAlign: "center", py: 6 }}><CircularProgress /></Box>
         ) : rows.length === 0 ? (

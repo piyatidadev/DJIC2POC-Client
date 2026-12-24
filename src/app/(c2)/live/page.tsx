@@ -2,11 +2,12 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "react-redux";
-import { Box, Chip, Paper } from "@mui/material";
+import { Box, Chip } from "@mui/material";
 import FiberManualRecordIcon from "@mui/icons-material/FiberManualRecord";
 import { deviceName, useListDevicesQuery } from "@/features/fleet/fleetApi";
 import LiveMap, { type LiveMapHandle } from "@/features/live/LiveMap";
 import LivePanel from "@/features/live/LivePanel";
+import LiveReadout from "@/features/live/LiveReadout";
 import { LiveSocket, type SocketState } from "@/features/live/liveSocket";
 import { LiveStore } from "@/features/live/liveStore";
 import type { AppStore } from "@/store/store";
@@ -34,20 +35,24 @@ export default function LivePage() {
   };
 
   return (
-    <Box sx={{ display: "flex", gap: 2, height: "calc(100vh - 48px - 48px)", minHeight: 420 }}>
-      <Paper elevation={0} sx={{ flex: 1, overflow: "hidden", position: "relative" }}>
-        <LiveMap store={live} names={names} selected={selected} onSelect={select} handle={mapHandle} />
-        <Chip
-          size="small"
-          icon={<FiberManualRecordIcon sx={{ fontSize: 12 }} />}
-          label={conn === "open" ? "สด" : "กำลังเชื่อมต่อ…"}
-          color={conn === "open" ? "success" : "warning"}
-          sx={{ position: "absolute", top: 10, left: 10, zIndex: 2 }}
-        />
-      </Paper>
-      <Paper elevation={0} sx={{ width: 320, flexShrink: 0, overflow: "hidden" }}>
+    <Box sx={{ display: "flex", flexDirection: { xs: "column-reverse", md: "row" }, height: { md: "100vh" }, minHeight: 420 }}>
+      <Box sx={{ width: { md: 340 }, flexShrink: 0, overflow: "hidden", bgcolor: "background.paper" }}>
         <LivePanel store={live} devices={devices} selected={selected} onSelect={select} />
-      </Paper>
+      </Box>
+      <Box sx={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
+        <Box sx={{ flex: 1, minHeight: { xs: 360, md: 0 }, height: { xs: 360, md: "auto" }, position: "relative" }}>
+          <Box sx={{ position: "absolute", inset: 0 }}>
+            <LiveMap store={live} names={names} selected={selected} onSelect={select} handle={mapHandle} />
+          </Box>
+          <Chip
+            icon={<FiberManualRecordIcon sx={{ fontSize: 12 }} />}
+            label={conn === "open" ? "ข้อมูลสด" : "กำลังเชื่อมต่อ…"}
+            color={conn === "open" ? "success" : "warning"}
+            sx={{ position: "absolute", top: 16, left: 16, zIndex: 2 }}
+          />
+        </Box>
+        <LiveReadout store={live} devices={devices} selected={selected} />
+      </Box>
     </Box>
   );
 }

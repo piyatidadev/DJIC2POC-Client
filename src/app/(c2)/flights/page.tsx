@@ -8,13 +8,8 @@ import {
   Chip,
   CircularProgress,
   MenuItem,
-  Paper,
+  ListItemButton,
   Stack,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableRow,
   TextField,
   Typography,
 } from "@mui/material";
@@ -23,6 +18,7 @@ import { deviceName, useListDevicesQuery } from "@/features/fleet/fleetApi";
 import FlightReplay from "@/features/flights/FlightReplay";
 import { useListFlightsInfiniteQuery, type Flight } from "@/features/flights/flightsApi";
 import { formatDuration, formatKm } from "@/features/flights/track";
+import { C2 } from "@/theme/theme";
 
 const duration = (f: Flight) => (f.ended_at ? formatDuration((Date.parse(f.ended_at) - Date.parse(f.started_at)) / 1000) : null);
 
@@ -43,16 +39,22 @@ export default function FlightsPage() {
     if (selected) setSelectedId(selected.id);
   }, [selected]);
 
+  const days = new Map<string, Flight[]>();
+  for (const f of flights) {
+    const day = new Date(f.started_at).toLocaleDateString("th-TH", { dateStyle: "medium" });
+    days.set(day, [...(days.get(day) ?? []), f]);
+  }
+
   return (
-    <Box sx={{ display: "flex", gap: 2, height: "calc(100vh - 48px - 48px)", minHeight: 520 }}>
-      <Paper elevation={0} sx={{ flex: "1 1 50%", minWidth: 0, p: 2, overflow: "auto" }}>
-        <Stack direction="row" sx={{ alignItems: "center", mb: 1.5, gap: 1 }}>
-          <Typography variant="h6" sx={{ flex: 1 }}>เที่ยวบิน</Typography>
+    <Box sx={{ display: "flex", flexDirection: { xs: "column", md: "row" }, height: { md: "100vh" }, minHeight: 520 }}>
+      <Box sx={{ width: { md: 380 }, maxHeight: { xs: 420, md: "none" }, flexShrink: 0, px: 1.5, py: 2.5, overflow: "auto", bgcolor: "background.paper" }}>
+        <Stack direction="row" sx={{ alignItems: "center", px: 1, mb: 1.5, gap: 2 }}>
+          <Typography variant="h6" component="h1" sx={{ flex: 1 }}>เที่ยวบิน</Typography>
           <TextField
             select
             size="small"
             label="โดรน"
-            sx={{ minWidth: 200 }}
+            sx={{ minWidth: 180 }}
             value={aircraft}
             onChange={(e) => setAircraft(e.target.value)}
             slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
@@ -80,58 +82,66 @@ export default function FlightsPage() {
             {aircraft ? "โดรนลำนี้ยังไม่มีเที่ยวบิน" : "ยังไม่มีเที่ยวบิน · ระบบบันทึกเองเมื่อโดรนที่อนุมัติแล้วขึ้นบิน"}
           </Typography>
         ) : (
-          <Table size="small" sx={{ "& .MuiTableCell-root": { px: 0.75 } }}>
-            <TableHead>
-              <TableRow>
-                <TableCell>ขึ้นบิน</TableCell>
-                <TableCell>โดรน</TableCell>
-                <TableCell align="right">นาน</TableCell>
-                <TableCell align="right">ระยะ</TableCell>
-                <TableCell align="right">สูงสุด</TableCell>
-                <TableCell align="right">รูป</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {flights.map((f) => (
-                <TableRow
+          [...days].map(([day, items]) => (
+            <Box key={day} sx={{ mt: 1.5 }}>
+              <Typography variant="caption" component="h2" color="text.secondary" sx={{ m: 0, px: 1, pb: 0.5, fontWeight: 500 }}>{day}</Typography>
+              {items.map((f) => (
+                <ListItemButton
                   key={f.id}
-                  hover
+                  component="button"
                   selected={f.id === selected?.id}
+                  aria-pressed={f.id === selected?.id}
                   onClick={() => setSelectedId(f.id)}
-                  sx={{ cursor: "pointer" }}
+                  sx={{
+                    width: "100%", gap: 1.75, px: 1.5, py: 1, mb: 0.5, border: 0, borderRadius: 1.25, bgcolor: "transparent",
+                    color: "inherit", font: "inherit", textAlign: "left", fontVariantNumeric: "tabular-nums",
+                    "&.Mui-selected, &.Mui-selected:hover": { bgcolor: C2.raised },
+                  }}
                 >
-                  <TableCell>
-                    {/* A real button, so the row also works from the keyboard. */}
-                    <Button size="small" aria-pressed={f.id === selected?.id} sx={{ px: 0.5, textAlign: "left", lineHeight: 1.3 }}>
-                      {new Date(f.started_at).toLocaleString("th-TH", { dateStyle: "short", timeStyle: "short" })}
-                    </Button>
-                  </TableCell>
-                  <TableCell>
-                    {names.get(f.aircraft_sn) ?? f.aircraft_sn}
+                  <Typography component="span" sx={{ fontSize: 18, fontWeight: 500 }}>
+                    {new Date(f.started_at).toLocaleTimeString("th-TH", { timeStyle: "short" })}
+                  </Typography>
+                  <Box component="span" sx={{ flex: 1, minWidth: 0 }}>
+                    <Typography component="span" noWrap sx={{ display: "block", fontWeight: 600, lineHeight: 1.4 }}>
+                      {names.get(f.aircraft_sn) ?? f.aircraft_sn}
+                    </Typography>
                     {names.has(f.aircraft_sn) && names.get(f.aircraft_sn) !== f.aircraft_sn && (
-                      <Typography variant="caption" color="text.secondary" component="div" sx={{ overflowWrap: "anywhere" }}>{f.aircraft_sn}</Typography>
+                      <Typography variant="caption" color="text.secondary" component="span" noWrap sx={{ display: "block" }}>{f.aircraft_sn}</Typography>
                     )}
-                  </TableCell>
-                  <TableCell align="right">{duration(f) ?? <Chip size="small" color="primary" label="กำลังบิน" />}</TableCell>
-                  <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>{formatKm(f.distance_m)}</TableCell>
-                  <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
-                    {f.max_elevation == null ? "—" : `${Math.round(f.max_elevation)} ม.`}
-                  </TableCell>
-                  <TableCell align="right">{f.photo_count}</TableCell>
-                </TableRow>
+                    <Typography variant="caption" color="text.secondary" component="span" sx={{ display: "block" }}>
+                      {formatKm(f.distance_m)} · สูงสุด {f.max_elevation == null ? "—" : `${Math.round(f.max_elevation)} ม.`}
+                    </Typography>
+                  </Box>
+                  <Box component="span" sx={{ textAlign: "right", flexShrink: 0 }}>
+                    {duration(f) ?? <Chip component="span" size="small" color="primary" label="กำลังบิน" />}
+                    <Typography variant="caption" color="text.secondary" component="span" sx={{ display: "block" }}>{f.photo_count} รูป</Typography>
+                  </Box>
+                </ListItemButton>
               ))}
-            </TableBody>
-          </Table>
+            </Box>
+          ))
         )}
         {list.hasNextPage && (
           <Box sx={{ textAlign: "center", mt: 1 }}>
             <Button onClick={() => list.fetchNextPage()} disabled={list.isFetchingNextPage}>โหลดเพิ่ม</Button>
           </Box>
         )}
-      </Paper>
-      <Paper elevation={0} sx={{ flex: "1 1 50%", minWidth: 320, p: 1.5, overflow: "auto" }}>
-        {selected && <FlightReplay key={selected.id} flight={selected} />}
-      </Paper>
+      </Box>
+      <Box component="section" aria-label="ดูย้อนหลัง" sx={{ flex: 1, minWidth: 0, minHeight: { xs: 640, md: 0 }, display: "flex", flexDirection: "column", overflow: "auto" }}>
+        {selected && (
+          <>
+            <Typography variant="h6" component="h2" sx={{ px: 3, py: 1.75 }}>
+              {names.get(selected.aircraft_sn) ?? selected.aircraft_sn}
+              <Typography component="span" color="text.secondary" sx={{ ml: 1.5 }}>
+                ขึ้นบิน {new Date(selected.started_at).toLocaleString("th-TH", { dateStyle: "medium", timeStyle: "short" })}
+              </Typography>
+            </Typography>
+            <Box sx={{ flex: 1, minHeight: 0 }}>
+              <FlightReplay key={selected.id} flight={selected} />
+            </Box>
+          </>
+        )}
+      </Box>
     </Box>
   );
 }

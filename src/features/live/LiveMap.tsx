@@ -201,9 +201,10 @@ export default function LiveMap({ store, names, selected, onSelect, handle }: Pr
         "& .c2-mk-icon": { lineHeight: 0, transition: "transform 0.2s linear", filter: "drop-shadow(0 1px 2px rgba(0,0,0,.6))" },
         "& .c2-mk-label": {
           mt: 0.25,
-          px: 0.75,
-          borderRadius: 1,
-          fontSize: 11,
+          px: 1,
+          borderRadius: 0.75,
+          fontSize: 13,
+          fontWeight: 500,
           whiteSpace: "nowrap",
           bgcolor: "rgba(0,21,40,0.85)",
           color: "#E2E8F0",

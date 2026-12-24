@@ -38,7 +38,7 @@ export default function MediaFilters({ filter, onChange, preset, onPreset, inVie
     filter.lenses.length || filter.aircraft.length || filter.kind || filter.from || filter.to || inView;
 
   return (
-    <Stack spacing={1.5}>
+    <Stack spacing={2.5}>
       <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap", alignItems: "center" }}>
         <Box sx={{ color: "text.secondary", fontSize: 14, mr: 0.5 }}>เลนส์</Box>
         {LENSES.map((l) => {
@@ -46,11 +46,11 @@ export default function MediaFilters({ filter, onChange, preset, onPreset, inVie
           return (
             <Chip
               key={l}
-              size="small"
               label={`${lensLabel[l]} · ${count(l)}`}
               onClick={() => toggleLens(l)}
               variant={on ? "filled" : "outlined"}
               sx={{
+                height: 36,
                 borderColor: lensColor[l],
                 ...(on ? { bgcolor: lensColor[l], color: "#001528" } : {}),
                 "&:hover": on ? { bgcolor: lensColor[l] } : {},

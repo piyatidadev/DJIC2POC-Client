@@ -48,11 +48,11 @@ function Replay({ coordinates, p }: { coordinates: [number, number][]; p: Flight
   const num = (v: number | null, unit: string, digits = 0) => (v == null ? "—" : `${v.toFixed(digits)} ${unit}`);
 
   return (
-    <Stack spacing={1.5} sx={{ height: "100%" }}>
-      <Box sx={{ flex: 1, minHeight: 240 }}>
+    <Stack sx={{ height: "100%" }}>
+      <Box sx={{ flex: 1, minHeight: 240, position: "relative" }}>
         <FlightMap coordinates={coordinates} index={i} heading={p.heading[i]} />
       </Box>
-      <Box sx={{ px: 1.5 }}>
+      <Box sx={{ px: 3, pt: 2, pb: 2 }}>
         <AltitudeChart secs={secs} elevation={p.elevation} t={t} onSeek={setT} />
         <Slider
           size="small"
@@ -65,14 +65,14 @@ function Replay({ coordinates, p }: { coordinates: [number, number][]; p: Flight
           getAriaValueText={formatDuration}
           sx={{ display: "block" }}
         />
-        <Stack direction="row" useFlexGap sx={{ flexWrap: "wrap", columnGap: 3, rowGap: 0.5 }}>
+        <Box component="dl" sx={{ m: 0, display: "flex", flexWrap: "wrap", columnGap: 4, rowGap: 1 }}>
           <Value label="เวลา" value={`${new Date(p.ts[i]).toLocaleTimeString("th-TH")} (${formatDuration(t)} / ${formatDuration(total)})`} />
           <Value label="สูง" value={num(p.elevation[i], "ม.")} />
           <Value label="เร็ว" value={num(p.h_speed[i], "ม./วิ", 1)} />
           <Value label="แบตเตอรี่" value={num(p.battery[i], "%")} />
           <Value label="โหมด" value={mode == null ? "—" : (modeLabel[mode] ?? `โหมด ${mode}`)} />
           <Value label="พิกัด" value={formatLatLng(lat, lng)} />
-        </Stack>
+        </Box>
       </Box>
     </Stack>
   );
@@ -80,9 +80,9 @@ function Replay({ coordinates, p }: { coordinates: [number, number][]; p: Flight
 
 function Value({ label, value }: { label: string; value: string }) {
   return (
-    <Typography variant="body2" sx={{ fontVariantNumeric: "tabular-nums" }}>
-      <Box component="span" sx={{ color: "text.secondary" }}>{label} </Box>
-      {value}
-    </Typography>
+    <Box sx={{ minWidth: 72 }}>
+      <Typography component="dt" variant="caption" color="text.secondary">{label}</Typography>
+      <Typography component="dd" sx={{ m: 0, fontSize: 18, fontWeight: 500, lineHeight: 1.4, fontVariantNumeric: "tabular-nums" }}>{value}</Typography>
+    </Box>
   );
 }

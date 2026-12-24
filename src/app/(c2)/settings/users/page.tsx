@@ -131,13 +131,13 @@ export default function UsersPage() {
   }
 
   return (
-    <Stack spacing={2}>
+    <Stack spacing={3}>
       <Stack direction="row" alignItems="center">
-        <Typography variant="h6" sx={{ flex: 1 }}>ผู้ใช้และบทบาท</Typography>
+        <Typography variant="h5" component="h1" sx={{ flex: 1 }}>ผู้ใช้และบทบาท</Typography>
         <Button variant="contained" startIcon={<PersonAddIcon />} onClick={() => setCreating(true)}>เพิ่มผู้ใช้</Button>
       </Stack>
       {(error || updateError) && <Alert severity="error">{errorMessage(error ?? updateError)}</Alert>}
-      <Paper elevation={0}>
+      <Paper elevation={0} sx={{ overflowX: "auto", borderRadius: 2 }}>
         <Table size="small">
           <TableHead>
             <TableRow>

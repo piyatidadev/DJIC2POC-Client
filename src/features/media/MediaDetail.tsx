@@ -66,10 +66,11 @@ export default function MediaDetail({ id, onClose, onShowOnMap }: Props) {
   return (
     <Paper
       elevation={0}
-      sx={{ width: DETAIL_WIDTH, flexShrink: 0, display: "flex", flexDirection: "column", minHeight: 0, border: 1, borderColor: "divider" }}
+      square
+      sx={{ flex: "2 1 0", display: "flex", flexDirection: "column", minHeight: 0 }}
     >
       <Stack direction="row" sx={{ alignItems: "center", px: 2, py: 1 }}>
-        <Typography variant="subtitle1" sx={{ flex: 1 }}>รายละเอียด</Typography>
+        <Typography variant="h6" component="h2" sx={{ flex: 1 }}>รายละเอียด</Typography>
         <IconButton size="small" onClick={onClose} aria-label="ปิด"><CloseIcon /></IconButton>
       </Stack>
       <Divider />

@@ -56,7 +56,7 @@ type Stage =
 
 const statusText: Record<DeviceStatus, { label: string; color: "success" | "warning" | "error"; hint: string }> = {
   active: { label: "อนุมัติแล้ว", color: "success", hint: "ศูนย์ควบคุมเห็นสถานะของรีโมตและโดรนแล้ว" },
-  pending: { label: "รออนุมัติ", color: "warning", hint: "แจ้งผู้ดูแลให้อนุมัติอุปกรณ์ในหน้า Fleet" },
+  pending: { label: "รออนุมัติ", color: "warning", hint: "แจ้งผู้ดูแลให้อนุมัติอุปกรณ์ในหน้าอุปกรณ์" },
   rejected: { label: "ถูกปฏิเสธ", color: "error", hint: "ขอรหัสใหม่จากผู้ดูแลแล้วเชื่อมอีกครั้ง" },
   disabled: { label: "ถูกระงับ", color: "error", hint: "ติดต่อผู้ดูแลระบบ" },
 };
@@ -252,7 +252,7 @@ function PilotPage() {
               <Stack spacing={2}>
                 <TextField
                   label="รหัสเชื่อมรีโมต 6 หลัก"
-                  helperText="ขอรหัสจากผู้ดูแลในหน้า Fleet (ใช้ได้ 15 นาที ครั้งเดียว)"
+                  helperText="ขอรหัสจากผู้ดูแลในหน้าอุปกรณ์ (ใช้ได้ 15 นาที ครั้งเดียว)"
                   value={code}
                   onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
                   slotProps={{

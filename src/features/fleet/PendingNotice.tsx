@@ -37,12 +37,12 @@ export default function PendingNotice({ pending }: { pending: Device[] | undefin
   }, [pending]);
 
   return (
-    <Snackbar open={open} autoHideDuration={15_000} anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+    <Snackbar open={open} autoHideDuration={15_000} anchorOrigin={{ vertical: "top", horizontal: "center" }}
       onClose={(_, reason) => reason !== "clickaway" && setOpen(false)}>
       <Alert severity="warning" variant="filled" onClose={() => setOpen(false)}
         action={path.startsWith("/fleet") ? undefined : (
           <Button component={Link} href="/fleet" color="inherit" size="small" onClick={() => setOpen(false)}>
-            ไปหน้า Fleet
+            ไปหน้าอุปกรณ์
           </Button>
         )}>
         {message}
