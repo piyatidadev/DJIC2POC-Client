@@ -12,7 +12,7 @@ export interface AuditEntry {
   ip: string | null;
 }
 
-export type AuditType = "" | "auth" | "user" | "fleet" | "zone" | "denied";
+export type AuditType = "" | "auth" | "user" | "fleet" | "alert" | "zone" | "denied";
 
 export interface AuditFilter {
   type: AuditType;
@@ -55,6 +55,7 @@ const ACTIONS: Record<string, { label: string; tone?: Tone }> = {
   "fleet.device_reject": { label: "ปฏิเสธอุปกรณ์", tone: "warning" },
   "fleet.device_suspend": { label: "ระงับอุปกรณ์", tone: "warning" },
   "fleet.device_update": { label: "แก้ไขอุปกรณ์" },
+  "alert.ack": { label: "รับทราบแจ้งเตือน" },
   "zone.create": { label: "เพิ่มเขตบิน", tone: "success" },
   "zone.update": { label: "แก้ไขเขตบิน" },
   "zone.delete": { label: "ลบเขตบิน", tone: "warning" },

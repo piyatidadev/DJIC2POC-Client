@@ -33,6 +33,7 @@ const TYPES: [AuditType, string][] = [
   ["auth", "เข้าระบบ"],
   ["user", "ผู้ใช้"],
   ["fleet", "อุปกรณ์"],
+  ["alert", "แจ้งเตือน"],
   ["zone", "เขตบิน"],
   ["denied", "ถูกปฏิเสธ"],
 ];
