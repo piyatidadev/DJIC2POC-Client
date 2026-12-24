@@ -26,6 +26,8 @@ Toolkit + RTK Query. Backend and deployment:
   QR, approve / reject / suspend / enable, callsign and capability, last seen,
   pairing history. Admins see a badge on the menu and a notice on every
   screen when a new device waits for approval
+- Live video page `/video` (every role; operators open, close and set the
+  quality): one tile per aircraft, over WebRTC, HTTP-FLV or HLS
 - Alerts page `/alerts` (every role; operators acknowledge): HMS alarms and
   other device events, filtered by level, refreshed every 5 s
 - Zones page `/zones` (admin): draw, edit, switch on or off and delete allowed
@@ -47,6 +49,17 @@ second, so 5 updates/s per aircraft do not re-render React.
 In `npm run dev` the WebSocket goes straight to c2-server
 (`NEXT_PUBLIC_WS_ORIGIN` in `.env.development`), because Next.js rewrites
 do not carry WebSockets; behind Traefik it is the same origin.
+
+## Live video
+
+`src/features/video`: `players.ts` attaches a stream to a `<video>` in one of
+three ways: WHEP on `RTCPeerConnection` (with webrtc-adapter), HTTP-FLV with
+mpegts.js, HLS with hls.js. `keepPlaying.ts` reconnects with backoff after an
+error or when the picture stands still for 10 s, asking c2-server for new
+addresses each time. The delays shown are the design doc's estimates.
+
+In `npm run dev` the video paths go to the dev stack's Traefik
+(`C2_MEDIA_ORIGIN`, default `http://localhost`), not to `C2_API_ORIGIN`.
 
 ## Pilot H5 page
 
@@ -101,6 +114,7 @@ src/features/auth/        slice, endpoints, types, useSession
 src/features/users/       admin user endpoints
 src/features/media/       photos page: endpoints, filters, grid, map, detail
 src/features/live/        live map: WebSocket client, store, map, device list
+src/features/video/       video wall: endpoints, the three players, reconnecting
 src/features/flights/     flights page: endpoints, track map, height graph, replay
 src/features/alerts/      alerts page: endpoints
 src/features/zones/       zones page: endpoints, map with drawing

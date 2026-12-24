@@ -35,6 +35,7 @@ const TYPES: [AuditType, string][] = [
   ["fleet", "อุปกรณ์"],
   ["alert", "แจ้งเตือน"],
   ["zone", "เขตบิน"],
+  ["live", "ภาพสด"],
   ["denied", "ถูกปฏิเสธ"],
 ];
 
