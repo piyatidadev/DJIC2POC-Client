@@ -1,4 +1,5 @@
 import { presetRange } from "@/features/media/query";
+import type { ZonePolygon } from "@/features/zones/zones";
 
 /** GET /api/v1/audit item (audit.Row). */
 export interface AuditEntry {
@@ -11,7 +12,7 @@ export interface AuditEntry {
   ip: string | null;
 }
 
-export type AuditType = "" | "auth" | "user" | "fleet" | "denied";
+export type AuditType = "" | "auth" | "user" | "fleet" | "zone" | "denied";
 
 export interface AuditFilter {
   type: AuditType;
@@ -54,6 +55,9 @@ const ACTIONS: Record<string, { label: string; tone?: Tone }> = {
   "fleet.device_reject": { label: "ปฏิเสธอุปกรณ์", tone: "warning" },
   "fleet.device_suspend": { label: "ระงับอุปกรณ์", tone: "warning" },
   "fleet.device_update": { label: "แก้ไขอุปกรณ์" },
+  "zone.create": { label: "เพิ่มเขตบิน", tone: "success" },
+  "zone.update": { label: "แก้ไขเขตบิน" },
+  "zone.delete": { label: "ลบเขตบิน", tone: "warning" },
 };
 
 /** Thai label and chip colour; an action this page does not know shows its code. */
@@ -69,6 +73,7 @@ export function formatDetail(detail: Record<string, unknown>): string {
     .map(([k, v]) => {
       if (k.endsWith("_at")) return `${k}: ${new Date(String(v)).toLocaleString("th-TH", { dateStyle: "short", timeStyle: "short" })}`;
       if (typeof v !== "object") return `${k}: ${v}`;
+      if (k === "geom") return `geom: ${(v as ZonePolygon).coordinates[0].length - 1} จุด`;
       const c = v as { from?: unknown; to?: unknown };
       return `${k}: ${"from" in c && "to" in c ? `${c.from} → ${c.to}` : JSON.stringify(v)}`;
     })

@@ -26,6 +26,8 @@ Toolkit + RTK Query. Backend and deployment:
   QR, approve / reject / suspend / enable, callsign and capability, last seen,
   pairing history. Admins see a badge on the menu and a notice on every
   screen when a new device waits for approval
+- Zones page `/zones` (admin): draw, edit, switch on or off and delete allowed
+  and no-fly areas. Nothing checks them until click-to-fly exists
 - Audit page `/audit` (admin): who did what and when, filtered by type, user
   and time
 - Pilot 2 H5 page `/pilot` (no login; opened inside DJI Pilot 2 on the
@@ -98,6 +100,7 @@ src/features/users/       admin user endpoints
 src/features/media/       photos page: endpoints, filters, grid, map, detail
 src/features/live/        live map: WebSocket client, store, map, device list
 src/features/flights/     flights page: endpoints, track map, height graph, replay
+src/features/zones/       zones page: endpoints, map with drawing
 src/features/audit/       audit page: endpoint, action labels, detail text
 src/features/pilot/       Pilot 2 JSBridge wrapper and /pilot-api calls
 src/features/fleet/       fleet page: endpoints, rules (actions per status), dialogs

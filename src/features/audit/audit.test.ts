@@ -22,6 +22,7 @@ describe("audit", () => {
     expect(formatDetail({ role: { from: "viewer", to: "admin" }, disabled: false, callsign: null, x: [1] })).toBe(
       "role: viewer → admin · disabled: false · x: [1]",
     );
+    expect(formatDetail({ geom: { type: "Polygon", coordinates: [[[1, 1], [2, 1], [2, 2], [1, 1]]] } })).toBe("geom: 3 จุด");
     expect(formatDetail({ expires_at: "2026-12-23T10:50:12.038361+07:00" })).toMatch(/^expires_at: \d+\/12\/69 \d+:50$/);
   });
 });
