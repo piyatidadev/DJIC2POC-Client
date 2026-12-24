@@ -145,7 +145,7 @@ export default function ZonesPage() {
   }
 
   return (
-    <Box sx={{ display: "flex", flexDirection: { xs: "column-reverse", md: "row" }, height: { md: "100vh" }, minHeight: 420 }}>
+    <Box sx={{ display: "flex", flexDirection: { xs: "column-reverse", md: "row" }, height: { md: "100%" }, minHeight: 420 }}>
       <Box sx={{ width: { md: 360 }, flexShrink: 0, p: 2.5, overflow: "auto", bgcolor: "background.paper" }}>
         {draft ? (
           <DraftForm draft={draft} onChange={setDraft} onClose={() => setDraft(null)} />
@@ -155,7 +155,7 @@ export default function ZonesPage() {
               <Typography variant="h6" component="h1" sx={{ flex: 1 }}>เขตบิน</Typography>
               <Button variant="contained" onClick={() => setDraft({ id: null, name: "", kind: "nofly", points: [] })}>วาดเขตใหม่</Button>
             </Stack>
-            <Alert severity="info">ตอนนี้เขตแสดงในหน้านี้เท่านั้น ระบบจะใช้ตรวจจุดหมายเมื่อทำการสั่งบินเสร็จ</Alert>
+            <Alert severity="info">เขตที่เปิดอยู่แสดงบนแผนที่ปฏิบัติการด้วย ระบบจะใช้ตรวจจุดหมายเมื่อทำการสั่งบินเสร็จ</Alert>
             {error && (
               <Alert severity="error" action={<Button onClick={() => refetch()}>ลองใหม่</Button>}>{errorMessage(error)}</Alert>
             )}

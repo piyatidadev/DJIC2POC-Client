@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LiveStore, TRAIL_MAX, linkState } from "./liveStore";
+import { LiveStore, TRAIL_MAX, compass, linkState, stateText } from "./liveStore";
 import type { Live } from "./types";
 
 const ac = (p: Partial<Live>): Live => ({
@@ -39,6 +39,40 @@ describe("LiveStore", () => {
     }
     expect(s.trail("AC1")).toHaveLength(TRAIL_MAX);
     expect(s.trail("AC1")[0][0]).toBeCloseTo(10 / 1000);
+  });
+
+  it("remembers the takeoff point and fills in the flight so far", () => {
+    const s = new LiveStore();
+    s.apply({ type: "live", sn: "AC1", data: ac({ lat: 0, lng: 0 }) }); // no GPS fix yet
+    expect(s.home("AC1")).toBeUndefined();
+    s.apply({ type: "live", sn: "AC1", data: ac({ lat: 1, lng: 1 }) });
+    s.apply({ type: "live", sn: "AC1", data: ac({ airborne: true, flight_id: "f1", lat: 5, lng: 5 }) });
+    expect(s.home("AC1")).toEqual([1, 1]);
+    s.seedTrail("AC1", "f0", [[9, 9]]); // answer for an older flight: ignored
+    s.seedTrail("AC1", "f1", []);
+    expect(s.trail("AC1")).toEqual([[5, 5]]);
+    s.seedTrail("AC1", "f1", [[2, 2], [3, 3]]);
+    expect(s.home("AC1")).toEqual([2, 2]);
+    expect(s.trail("AC1")).toEqual([[2, 2], [3, 3], [5, 5]]);
+  });
+
+  it("logs changes of state, not every message", () => {
+    const s = new LiveStore();
+    s.apply({ type: "snapshot", items: [ac({})] });
+    s.apply({ type: "live", sn: "AC1", data: ac({ airborne: true }) });
+    s.apply({ type: "live", sn: "AC1", data: ac({ airborne: true }) });
+    s.apply({ type: "offline", sn: "AC1" });
+    s.apply({ type: "live", sn: "AC1", data: ac({}) });
+    expect(s.received).toBe(3);
+    expect(s.log.map((e) => e.text)).toEqual(["ลงจอดแล้ว", "ออนไลน์", "ออฟไลน์", "ขึ้นบิน", "snapshot · 1 อุปกรณ์"]);
+  });
+
+  it("names the state and the heading", () => {
+    expect(stateText(undefined)).toBe("ออฟไลน์");
+    expect(stateText(ac({}))).toBe("จอดอยู่");
+    expect(stateText(ac({ airborne: true, mode_code: 3 }))).toBe("กำลังบิน");
+    expect(stateText(ac({ airborne: true, mode_code: 9 }))).toBe("กำลังบินกลับ");
+    expect([-90, 0, 359.7, 102].map(compass)).toEqual([270, 0, 0, 102]);
   });
 
   it("marks offline", () => {

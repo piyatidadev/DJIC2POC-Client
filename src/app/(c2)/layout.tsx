@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Box, CircularProgress } from "@mui/material";
 import AppShell from "@/components/AppShell";
 import { useSession } from "@/features/auth/useSession";
+import LiveProvider from "@/features/live/LiveProvider";
 
 /** Every C2 screen needs a session; anonymous users go to /login. */
 export default function C2Layout({ children }: { children: ReactNode }) {
@@ -23,5 +24,5 @@ export default function C2Layout({ children }: { children: ReactNode }) {
       </Box>
     );
   }
-  return <AppShell>{children}</AppShell>;
+  return <LiveProvider><AppShell>{children}</AppShell></LiveProvider>;
 }

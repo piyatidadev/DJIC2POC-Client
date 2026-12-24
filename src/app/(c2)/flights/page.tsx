@@ -46,7 +46,7 @@ export default function FlightsPage() {
   }
 
   return (
-    <Box sx={{ display: "flex", flexDirection: { xs: "column", md: "row" }, height: { md: "100vh" }, minHeight: 520 }}>
+    <Box sx={{ display: "flex", flexDirection: { xs: "column", md: "row" }, height: { md: "100%" }, minHeight: 520 }}>
       <Box sx={{ width: { md: 380 }, maxHeight: { xs: 420, md: "none" }, flexShrink: 0, px: 1.5, py: 2.5, overflow: "auto", bgcolor: "background.paper" }}>
         <Stack direction="row" sx={{ alignItems: "center", px: 1, mb: 1.5, gap: 2 }}>
           <Typography variant="h6" component="h1" sx={{ flex: 1 }}>เที่ยวบิน</Typography>

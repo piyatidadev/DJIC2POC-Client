@@ -1,13 +1,18 @@
 "use client";
 
-import { useEffect, useRef, type RefObject } from "react";
-import type { GeoJSONSource, Map as MlMap, Marker } from "maplibre-gl";
+import { useEffect, useRef, useState, type RefObject } from "react";
+import type { ExpressionSpecification, GeoJSONSource, Map as MlMap, Marker } from "maplibre-gl";
 import BaseMap from "@/components/map/BaseMap";
+import type { MediaPoint } from "@/features/media/types";
+import { ZONE_KINDS, type Zone } from "@/features/zones/zones";
 import { C2 } from "@/theme/theme";
-import { linkState, type LiveStore } from "./liveStore";
+import { linkState, position, type LiveStore } from "./liveStore";
 import type { Live } from "./types";
 
 const TRAIL_SOURCE = "c2-live-trails";
+const ZONE_SOURCE = "c2-live-zones";
+const PHOTO_SOURCE = "c2-live-photos";
+const EMPTY: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [] };
 
 export interface LiveMapHandle {
   flyTo(sn: string): void;
@@ -15,96 +20,182 @@ export interface LiveMapHandle {
 
 interface Props {
   store: LiveStore;
-  /** Display name per SN (callsign/model), from the fleet list. */
+  /** Display name per SN, from the fleet list. */
   names: Map<string, string>;
   selected: string | null;
   onSelect: (sn: string) => void;
+  /** Zones in force. */
+  zones: Zone[];
+  photos: MediaPoint[];
+  /** Position under the mouse. */
+  onPointer: (lat: number, lng: number) => void;
   handle: RefObject<LiveMapHandle | null>;
 }
 
-export const AIRCRAFT_SVG = `<svg viewBox="0 0 24 24" width="28" height="28"><path d="M12 2 L19 20 L12 16 L5 20 Z" fill="currentColor" stroke="#001528" stroke-width="1.5" stroke-linejoin="round"/></svg>`;
-const RC_SVG = `<svg viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="7" fill="currentColor" stroke="#001528" stroke-width="2"/></svg>`;
+interface AircraftMarker {
+  marker: Marker;
+  icon: HTMLElement;
+  text: HTMLElement;
+  root: HTMLElement;
+  home?: Marker;
+}
 
-function color(l: Live): string {
+export const AIRCRAFT_SVG = `<svg viewBox="0 0 24 24" width="28" height="28"><path d="M12 2 L19 20 L12 16 L5 20 Z" fill="currentColor" stroke="#001528" stroke-width="1.5" stroke-linejoin="round"/></svg>`;
+
+function color(l: Live, selected: boolean): string {
   switch (linkState(l)) {
     case "offline":
       return "#64748B";
     case "stale":
       return C2.warn;
     default:
-      return l.kind === "rc" ? C2.muted : l.airborne ? C2.accent : C2.ok;
+      return selected ? C2.accent : "#fff";
   }
 }
 
-function label(l: Live, name: string): string {
-  if (l.kind === "rc") return name;
-  const h = l.elevation != null && l.airborne ? ` · ${Math.round(l.elevation)} ม.` : "";
-  return name + h;
+/** Yellow square with a dark edge. */
+function photoIcon() {
+  const size = 10;
+  const data = new Uint8Array(size * size * 4);
+  for (let i = 0; i < size * size; i++) {
+    const [x, y] = [i % size, Math.floor(i / size)];
+    const edge = x === 0 || y === 0 || x === size - 1 || y === size - 1;
+    data.set(edge ? [0, 21, 40, 255] : [251, 191, 36, 255], i * 4);
+  }
+  return { width: size, height: size, data };
+}
+
+/** The selected aircraft's trail stands out. */
+function trailPaint(selected: string | null) {
+  const pick = <T,>(yes: T, no: T) => ["case", ["==", ["get", "sn"], selected ?? ""], yes, no] as ExpressionSpecification;
+  return { "line-color": pick<string>(C2.accent, "#fff"), "line-opacity": pick(0.8, 0.35) };
 }
 
 /**
- * The live map: one HTML marker per device (created once, then moved with
- * setLngLat) and a GeoJSON line per flying aircraft. Updates come straight
- * from the LiveStore and are applied once per animation frame, never
- * through React state.
+ * The live map: one HTML marker per aircraft (created once, then moved with
+ * setLngLat), its takeoff point and a GeoJSON line while it flies. Updates
+ * come straight from the LiveStore and are applied once per animation frame,
+ * never through React state.
  */
-export default function LiveMap({ store, names, selected, onSelect, handle }: Props) {
+export default function LiveMap({ store, names, selected, onSelect, zones, photos, onPointer, handle }: Props) {
   const mapRef = useRef<MlMap | null>(null);
-  const markers = useRef(new Map<string, { marker: Marker; icon: HTMLElement; text: HTMLElement; root: HTMLElement }>());
+  const [ready, setReady] = useState<{ map: MlMap; newMarker: (el: HTMLElement) => Marker } | null>(null);
+  const markers = useRef(new Map<string, AircraftMarker>());
   const namesRef = useRef(names);
   const selectRef = useRef(onSelect);
+  const pointerRef = useRef(onPointer);
   const selectedRef = useRef(selected);
   namesRef.current = names;
   selectRef.current = onSelect;
+  pointerRef.current = onPointer;
   const fitted = useRef(false);
   const cleanup = useRef<(() => void) | null>(null);
 
   handle.current = {
     flyTo(sn) {
-      const l = store.get(sn);
-      if (mapRef.current && l?.lat != null && l.lng != null) {
-        mapRef.current.flyTo({ center: [l.lng, l.lat], zoom: Math.max(mapRef.current.getZoom(), 16) });
+      const pos = position(store.get(sn));
+      if (mapRef.current && pos) {
+        mapRef.current.flyTo({ center: pos, zoom: Math.max(mapRef.current.getZoom(), 16) });
       }
     },
   };
 
-  // Highlight the selected marker.
+  // Highlight the selected aircraft and its trail.
   useEffect(() => {
     selectedRef.current = selected;
-    for (const [sn, m] of markers.current) m.root.classList.toggle("selected", sn === selected);
-  }, [selected]);
+    for (const [sn, m] of markers.current) {
+      m.root.classList.toggle("selected", sn === selected);
+      const l = store.get(sn);
+      if (l) m.icon.style.color = color(l, sn === selected);
+    }
+    if (!ready) return;
+    const paint = trailPaint(selected);
+    ready.map.setPaintProperty(TRAIL_SOURCE, "line-color", paint["line-color"]);
+    ready.map.setPaintProperty(TRAIL_SOURCE, "line-opacity", paint["line-opacity"]);
+  }, [selected, store, ready]);
 
   // Names arrive later than the first positions.
   useEffect(() => {
-    for (const [sn, m] of markers.current) {
-      const l = store.get(sn);
-      if (l) m.text.textContent = label(l, names.get(sn) ?? sn);
-    }
-  }, [names, store]);
+    for (const [sn, m] of markers.current) m.text.textContent = names.get(sn) ?? sn;
+  }, [names]);
+
+  useEffect(() => {
+    if (!ready) return;
+    (ready.map.getSource(ZONE_SOURCE) as GeoJSONSource).setData({
+      type: "FeatureCollection",
+      features: zones.map((z) => ({ type: "Feature", properties: { kind: z.kind }, geometry: z.geom })),
+    });
+    // HTML labels: the default raster style has no glyphs for text layers.
+    const labels = zones.map((z) => {
+      const el = document.createElement("div");
+      el.className = "c2-zone-label";
+      el.style.color = ZONE_KINDS[z.kind].color;
+      el.textContent = z.name;
+      return ready.newMarker(el).setLngLat(z.geom.coordinates[0][0]).addTo(ready.map);
+    });
+    return () => labels.forEach((m) => m.remove());
+  }, [ready, zones]);
+
+  useEffect(() => {
+    if (!ready) return;
+    (ready.map.getSource(PHOTO_SOURCE) as GeoJSONSource).setData({
+      type: "FeatureCollection",
+      features: photos.map((p) => ({ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: [p.lng, p.lat] } })),
+    });
+  }, [ready, photos]);
 
   const onLoad = async (map: MlMap) => {
     const { default: maplibregl } = await import("maplibre-gl");
     mapRef.current = map;
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
-    map.addSource(TRAIL_SOURCE, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+    map.on("mousemove", (e) => pointerRef.current(e.lngLat.lat, e.lngLat.lng));
+
+    map.addSource(ZONE_SOURCE, { type: "geojson", data: EMPTY });
+    map.addLayer({
+      id: "c2-live-nofly",
+      type: "fill",
+      source: ZONE_SOURCE,
+      filter: ["==", ["get", "kind"], "nofly"],
+      paint: { "fill-color": ZONE_KINDS.nofly.color, "fill-opacity": 0.14 },
+    });
+    map.addLayer({
+      id: "c2-live-zone-lines",
+      type: "line",
+      source: ZONE_SOURCE,
+      paint: {
+        "line-color": ["match", ["get", "kind"], "nofly", ZONE_KINDS.nofly.color, ZONE_KINDS.allow.color],
+        "line-width": 2,
+        "line-dasharray": [4, 3],
+      },
+    });
+    map.addSource(TRAIL_SOURCE, { type: "geojson", data: EMPTY });
     map.addLayer({
       id: TRAIL_SOURCE,
       type: "line",
       source: TRAIL_SOURCE,
       layout: { "line-join": "round", "line-cap": "round" },
-      paint: { "line-color": C2.accent, "line-width": 3, "line-opacity": 0.85 },
+      paint: { "line-width": 2, ...trailPaint(selectedRef.current) },
+    });
+    map.addImage(PHOTO_SOURCE, photoIcon());
+    map.addSource(PHOTO_SOURCE, { type: "geojson", data: EMPTY });
+    map.addLayer({
+      id: PHOTO_SOURCE,
+      type: "symbol",
+      source: PHOTO_SOURCE,
+      layout: { "icon-image": PHOTO_SOURCE, "icon-allow-overlap": true },
     });
 
     const upsert = (l: Live) => {
-      if (l.lat == null || l.lng == null || (l.lat === 0 && l.lng === 0)) return;
+      const pos = position(l);
+      if (!pos) return;
       let m = markers.current.get(l.sn);
       if (!m) {
         const root = document.createElement("div");
-        root.className = `c2-mk ${l.kind}`;
+        root.className = "c2-mk";
         const icon = document.createElement("div");
         icon.className = "c2-mk-icon";
-        icon.innerHTML = l.kind === "rc" ? RC_SVG : AIRCRAFT_SVG;
+        icon.innerHTML = AIRCRAFT_SVG;
         const text = document.createElement("div");
         text.className = "c2-mk-label";
         root.append(icon, text);
@@ -112,17 +203,26 @@ export default function LiveMap({ store, names, selected, onSelect, handle }: Pr
           e.stopPropagation();
           selectRef.current(l.sn);
         });
-        const marker = new maplibregl.Marker({ element: root, anchor: "top" }).setLngLat([l.lng, l.lat]).addTo(map);
+        const marker = new maplibregl.Marker({ element: root, anchor: "top" }).setLngLat(pos).addTo(map);
         m = { marker, icon, text, root };
         markers.current.set(l.sn, m);
         root.classList.toggle("selected", l.sn === selectedRef.current);
       } else {
-        m.marker.setLngLat([l.lng, l.lat]);
+        m.marker.setLngLat(pos);
       }
-      m.icon.style.color = color(l);
-      if (l.kind === "aircraft") m.icon.style.transform = `rotate(${l.heading ?? 0}deg)`;
-      m.text.textContent = label(l, namesRef.current.get(l.sn) ?? l.sn);
-      m.root.style.zIndex = l.kind === "aircraft" ? "2" : "1";
+      m.icon.style.color = color(l, l.sn === selectedRef.current);
+      m.icon.style.transform = `rotate(${l.heading ?? 0}deg)`;
+      m.text.textContent = namesRef.current.get(l.sn) ?? l.sn;
+      m.root.style.zIndex = "2";
+      const home = store.home(l.sn);
+      if (!home) return;
+      if (!m.home) {
+        const el = document.createElement("div");
+        el.className = "c2-home";
+        el.textContent = "H";
+        m.home = new maplibregl.Marker({ element: el }).setLngLat(home).addTo(map);
+      }
+      m.home.setLngLat(home);
     };
 
     const drawTrails = () => {
@@ -138,12 +238,14 @@ export default function LiveMap({ store, names, selected, onSelect, handle }: Pr
 
     const fit = () => {
       if (fitted.current) return;
-      const pts = store.all().filter((l) => l.lat != null && l.lng != null && !(l.lat === 0 && l.lng === 0));
+      const pts = store.all().filter((l) => l.kind === "aircraft").map(position).filter((p) => p !== null);
       if (pts.length === 0) return;
       fitted.current = true;
       const b = new maplibregl.LngLatBounds();
-      for (const l of pts) b.extend([l.lng!, l.lat!]);
+      for (const p of pts) b.extend(p);
       map.fitBounds(b, { padding: 80, maxZoom: 16, duration: 0 });
+      const c = map.getCenter();
+      pointerRef.current(c.lat, c.lng);
     };
 
     // Batch store changes into one map update per frame.
@@ -154,13 +256,14 @@ export default function LiveMap({ store, names, selected, onSelect, handle }: Pr
       let trails = false;
       for (const sn of dirty) {
         const l = store.get(sn);
+        if (l?.kind === "rc") continue; // the map shows aircraft only
+        trails = true;
         if (l) {
           upsert(l);
-          trails ||= l.kind === "aircraft";
         } else {
           markers.current.get(sn)?.marker.remove();
+          markers.current.get(sn)?.home?.remove();
           markers.current.delete(sn);
-          trails = true;
         }
       }
       dirty.clear();
@@ -178,12 +281,16 @@ export default function LiveMap({ store, names, selected, onSelect, handle }: Pr
     }, 2000);
     for (const l of store.all()) dirty.add(l.sn);
     flush();
+    setReady({ map, newMarker: (element) => new maplibregl.Marker({ element, anchor: "top-left" }) });
 
     cleanup.current = () => {
       unsubscribe();
       clearInterval(restyle);
       if (frame) cancelAnimationFrame(frame);
-      for (const m of markers.current.values()) m.marker.remove();
+      for (const m of markers.current.values()) {
+        m.marker.remove();
+        m.home?.remove();
+      }
       markers.current.clear();
       mapRef.current = null;
     };
@@ -195,22 +302,21 @@ export default function LiveMap({ store, names, selected, onSelect, handle }: Pr
     <BaseMap
       onLoad={(m) => void onLoad(m)}
       sx={{
-        "& .c2-mk": { display: "flex", flexDirection: "column", alignItems: "center", cursor: "pointer" },
-        "& .c2-mk.aircraft": { marginTop: "-14px" },
-        "& .c2-mk.rc": { marginTop: "-9px" },
+        "& .c2-mk": { display: "flex", flexDirection: "column", alignItems: "center", cursor: "pointer", marginTop: "-14px" },
         "& .c2-mk-icon": { lineHeight: 0, transition: "transform 0.2s linear", filter: "drop-shadow(0 1px 2px rgba(0,0,0,.6))" },
         "& .c2-mk-label": {
-          mt: 0.25,
-          px: 1,
-          borderRadius: 0.75,
-          fontSize: 13,
-          fontWeight: 500,
-          whiteSpace: "nowrap",
-          bgcolor: "rgba(0,21,40,0.85)",
-          color: "#E2E8F0",
-          border: "1px solid rgba(148,163,184,0.3)",
+          mt: 0.5, fontSize: 13, fontWeight: 500, lineHeight: 1.4, whiteSpace: "nowrap", color: "#fff",
+          textShadow: "0 0 3px #001528, 0 0 3px #001528, 0 0 3px #001528",
         },
-        "& .c2-mk.selected .c2-mk-label": { borderColor: C2.accent, color: C2.accent },
+        "& .c2-mk.selected .c2-mk-icon": { borderRadius: "50%", bgcolor: "rgba(0,180,216,.18)", boxShadow: "0 0 0 6px rgba(0,180,216,.18)", outline: `1px solid ${C2.accent}`, outlineOffset: "6px" },
+        "& .c2-mk.selected .c2-mk-label": { mt: 1.25 },
+        "& .c2-home": {
+          width: 18, height: 18, boxSizing: "border-box", borderRadius: "50%", border: `2px solid ${C2.warn}`, color: C2.warn,
+          fontSize: 10, fontWeight: 600, display: "grid", placeItems: "center", pointerEvents: "none",
+        },
+        "& .c2-zone-label": {
+          p: 0.75, fontSize: 12, whiteSpace: "nowrap", pointerEvents: "none", textShadow: "0 0 3px #001528, 0 0 3px #001528",
+        },
       }}
     />
   );

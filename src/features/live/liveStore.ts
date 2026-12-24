@@ -1,11 +1,29 @@
-import type { Live, LiveMessage } from "./types";
+import { modeLabel, type Live, type LiveMessage } from "./types";
 
 /** A status older than this is shown as "no signal" even before the server says offline. */
 export const STALE_MS = 10_000;
 /** Track points kept per aircraft for the trail (about 15 min at 2 Hz). */
 export const TRAIL_MAX = 1800;
 
-export type Trail = [number, number][]; // [lng, lat]
+/** Entries kept for the log under the control panel. */
+export const LOG_MAX = 60;
+
+export type LngLat = [number, number];
+export type Trail = LngLat[];
+
+/** ↑ from a device, ↓ sent by this console. */
+export interface LogEntry {
+  id: number;
+  at: number;
+  dir: "↑" | "↓";
+  sn: string | null;
+  text: string;
+}
+
+/** DJI sends 0,0 before the first GPS fix. */
+export function position(l: Live | undefined): LngLat | null {
+  return l?.lat == null || l.lng == null || (l.lat === 0 && l.lng === 0) ? null : [l.lng, l.lat];
+}
 
 /**
  * Live device state outside React. Positions change up to 5 times a second
@@ -16,8 +34,14 @@ export type Trail = [number, number][]; // [lng, lat]
 export class LiveStore {
   private devices = new Map<string, Live>();
   private trails = new Map<string, { flight: string; points: Trail }>();
+  private homes = new Map<string, LngLat>();
   private listeners = new Set<(changed: string[]) => void>();
+  private logId = 0;
   version = 0;
+  /** Live messages received so far, for the osd/s reading. */
+  received = 0;
+  /** Newest first. */
+  log: LogEntry[] = [];
 
   get(sn: string): Live | undefined {
     return this.devices.get(sn);
@@ -35,6 +59,25 @@ export class LiveStore {
     return [...this.trails.entries()].map(([sn, t]) => ({ sn, points: t.points }));
   }
 
+  /** Where the aircraft took off, or stands now. */
+  home(sn: string): LngLat | undefined {
+    return this.homes.get(sn);
+  }
+
+  /** Fills in the part of the current flight from before this page was opened. */
+  seedTrail(sn: string, flight: string, points: Trail) {
+    const t = this.trails.get(sn);
+    if (!points.length || t?.flight !== flight) return;
+    // The stored track runs up to now, so of the live points only the newest is news.
+    t.points = [...points, ...t.points.slice(-1)].slice(-TRAIL_MAX);
+    this.homes.set(sn, points[0]);
+    this.emit([sn]);
+  }
+
+  addLog(dir: LogEntry["dir"], sn: string | null, text: string) {
+    this.log = [{ id: ++this.logId, at: Date.now(), dir, sn, text }, ...this.log].slice(0, LOG_MAX);
+  }
+
   /** Calls fn with the SNs that changed; returns an unsubscribe function. */
   subscribe(fn: (changed: string[]) => void): () => void {
     this.listeners.add(fn);
@@ -46,18 +89,25 @@ export class LiveStore {
       case "snapshot": {
         const keep = new Set(m.items.map((l) => l.sn));
         const changed = [...this.devices.keys()].filter((sn) => !keep.has(sn));
-        for (const sn of changed) this.devices.delete(sn);
+        for (const sn of changed) {
+          this.devices.delete(sn);
+          this.trails.delete(sn);
+          this.homes.delete(sn);
+        }
+        this.addLog("↑", null, `snapshot · ${m.items.length} อุปกรณ์`);
         for (const l of m.items) this.put(l);
         this.emit([...changed, ...keep]);
         break;
       }
       case "live":
+        this.received++;
         this.put(m.data);
         this.emit([m.sn]);
         break;
       case "offline": {
         const l = this.devices.get(m.sn);
         if (l) {
+          if (l.online) this.addLog("↑", m.sn, "ออฟไลน์");
           this.devices.set(m.sn, { ...l, online: false });
           this.emit([m.sn]);
         }
@@ -67,8 +117,13 @@ export class LiveStore {
   }
 
   private put(l: Live) {
+    const before = this.devices.get(l.sn);
     this.devices.set(l.sn, l);
+    if (before && before.online !== l.online) this.addLog("↑", l.sn, l.online ? "ออนไลน์" : "ออฟไลน์");
     if (l.kind !== "aircraft") return;
+    if (before && before.airborne !== l.airborne) this.addLog("↑", l.sn, l.airborne ? "ขึ้นบิน" : "ลงจอดแล้ว");
+    const pos = position(l);
+    if (pos && !l.airborne) this.homes.set(l.sn, pos);
     if (!l.airborne || !l.flight_id) {
       this.trails.delete(l.sn);
       return;
@@ -97,3 +152,17 @@ export function linkState(l: Live, now = Date.now()): "online" | "stale" | "offl
   if (!l.online) return "offline";
   return now - Date.parse(l.ts) > STALE_MS ? "stale" : "online";
 }
+
+/** Modes worth naming in the list: returning and landing. */
+const NAMED_MODES = new Set([9, 10, 11, 12]);
+
+export function stateText(l: Live | undefined, now = Date.now()): string {
+  const s = l ? linkState(l, now) : "offline";
+  if (!l || s === "offline") return "ออฟไลน์";
+  if (s === "stale") return "สัญญาณขาด";
+  if (!l.airborne) return "จอดอยู่";
+  return l.mode_code != null && NAMED_MODES.has(l.mode_code) ? modeLabel[l.mode_code] : "กำลังบิน";
+}
+
+/** Compass heading 0–359; DJI reports -180..180. */
+export const compass = (deg: number) => ((Math.round(deg) % 360) + 360) % 360;

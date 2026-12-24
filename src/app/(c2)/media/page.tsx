@@ -55,7 +55,7 @@ export default function MediaPage() {
   const total = facets.data?.total ?? 0;
 
   return (
-    <Box sx={{ display: "flex", flexDirection: { xs: "column", lg: "row" }, height: { lg: "100vh" }, minHeight: 520 }}>
+    <Box sx={{ display: "flex", flexDirection: { xs: "column", lg: "row" }, height: { lg: "100%" }, minHeight: 520 }}>
       <Stack spacing={2.5} sx={{ flex: 1, minWidth: 0, p: 3, overflowY: { lg: "auto" } }}>
         <Stack direction="row" useFlexGap sx={{ alignItems: "center", flexWrap: "wrap", columnGap: 2 }}>
           <Typography variant="h5" component="h1">รูปภาพ</Typography>

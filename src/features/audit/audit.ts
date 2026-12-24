@@ -58,6 +58,7 @@ const ACTIONS: Record<string, { label: string; tone?: Tone }> = {
   "alert.ack": { label: "รับทราบแจ้งเตือน" },
   "live.start": { label: "เปิดภาพสด" },
   "live.stop": { label: "ปิดภาพสด" },
+  "live.lens": { label: "สลับเลนส์" },
   "zone.create": { label: "เพิ่มเขตบิน", tone: "success" },
   "zone.update": { label: "แก้ไขเขตบิน" },
   "zone.delete": { label: "ลบเขตบิน", tone: "warning" },

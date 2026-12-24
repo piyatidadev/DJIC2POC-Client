@@ -10,16 +10,18 @@ Toolkit + RTK Query. Backend and deployment:
 ## Status (Sprint 1, part 1)
 
 - Login page, session restore from the refresh cookie, logout
-- App shell with the C2 navigation; screens not built yet are shown
-  disabled with the reason
+- App shell: top bar (connection, osd/s, clock, user menu) and the C2 menu;
+  screens a role cannot open are shown disabled with the reason
 - Users and roles page (admin)
 - Photos page `/media` (every role): thumbnail grid, pins on the map,
   filters by lens / drone / time / type / map box, metadata panel with
   links to the original (presigned MinIO URLs from c2-server)
 
-- Live map `/live` (every role): approved aircraft and controllers on the
-  map from the c2-server WebSocket, heading arrows, the current flight's
-  track, and a device list with mode, height, speed and battery
+- Operations page `/live` (every role), laid out as the design doc's mock:
+  approved aircraft and the latest alerts on the left; the live map with
+  tracks, takeoff points, active zones and the 40 newest photos; and the
+  selected aircraft's picture, readings and event log on the right. The
+  control button is disabled until c2-server has that module
 - Flights page `/flights` (every role): past flights, and for each one its track,
   height graph and a slider to replay it
 - Fleet page `/fleet` (every role; changes are admin only): pairing codes with
@@ -39,11 +41,12 @@ Toolkit + RTK Query. Backend and deployment:
 
 ## Live map
 
-`src/features/live`: `LiveSocket` trades the access token for a one-time
+`src/features/live`: `LiveProvider` keeps one connection for every screen.
+`LiveSocket` trades the access token for a one-time
 ticket (`POST /api/v1/ws/ticket`) and keeps `GET /api/v1/ws` open with
 backoff; messages go into `LiveStore`, a plain object outside React. The
 map reads the store directly (markers moved with `setLngLat`, one GeoJSON
-update per animation frame), and the side list re-renders at most twice a
+update per animation frame), and the side panels re-render at most twice a
 second, so 5 updates/s per aircraft do not re-render React.
 
 In `npm run dev` the WebSocket goes straight to c2-server

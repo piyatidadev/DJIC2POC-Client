@@ -10,6 +10,8 @@ export interface LiveStream {
   status: "starting" | "live";
   started_by: string;
   started_at: string;
+  lens: string; // DJI video_type; "" until the controller reports it
+  lenses: string[]; // what it can switch to
 }
 
 export const videoApi = baseApi.injectEndpoints({
@@ -28,6 +30,10 @@ export const videoApi = baseApi.injectEndpoints({
       query: (sn) => ({ url: `/devices/${sn}/live/stop`, method: "POST" }),
       invalidatesTags: () => ["Stream"],
     }),
+    setLens: b.mutation<void, { sn: string; lens: string }>({
+      query: ({ sn, lens }) => ({ url: `/devices/${sn}/live/lens`, method: "PUT", body: { lens } }),
+      invalidatesTags: () => ["Stream"],
+    }),
     /** New addresses for every connection: their token lasts 5 minutes. */
     playStream: b.mutation<PlayURLs, string>({
       query: (id) => ({ url: `/live/streams/${id}/play`, method: "POST" }),
@@ -35,4 +41,4 @@ export const videoApi = baseApi.injectEndpoints({
   }),
 });
 
-export const { useListStreamsQuery, useStartLiveMutation, useStopLiveMutation, usePlayStreamMutation } = videoApi;
+export const { useListStreamsQuery, useStartLiveMutation, useStopLiveMutation, useSetLensMutation, usePlayStreamMutation } = videoApi;

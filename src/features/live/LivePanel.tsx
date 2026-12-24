@@ -1,20 +1,13 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
-import {
-  Box,
-  Chip,
-  List,
-  ListItemButton,
-  Stack,
-  Typography,
-} from "@mui/material";
-import FlightIcon from "@mui/icons-material/Flight";
-import SettingsRemoteIcon from "@mui/icons-material/SettingsRemote";
-import { deviceName, type Device } from "@/features/fleet/fleetApi";
+import { Box, ButtonBase, Typography } from "@mui/material";
+import { useListAlertsInfiniteQuery } from "@/features/alerts/alertsApi";
+import type { Device } from "@/features/fleet/fleetApi";
+import { capabilityLabel } from "@/features/fleet/rules";
 import { C2 } from "@/theme/theme";
-import { linkState, type LiveStore } from "./liveStore";
-import { modeLabel, type Live } from "./types";
+import { linkState, stateText, type LiveStore } from "./liveStore";
+import type { Live } from "./types";
 
 /** Re-renders at most every `ms` when the store changes, and every `ms` anyway (stale times). */
 export function useThrottledVersion(store: LiveStore, ms: number): number {
@@ -43,120 +36,108 @@ export function useThrottledVersion(store: LiveStore, ms: number): number {
   return version + tick;
 }
 
-const fmt = (v: number | undefined, unit: string, digits = 0) => (v == null ? "—" : `${v.toFixed(digits)} ${unit}`);
+export const paneTitle = { m: 0, px: 1.5, pt: 1.25, pb: 0.5, fontSize: 13, fontWeight: 600, color: "text.secondary" } as const;
+export const logRow = {
+  display: "grid", gap: 0.5, py: 0.5, borderBottom: `1px dashed ${C2.line}`,
+  fontFamily: "ui-monospace, Consolas, monospace", fontSize: 12.5, overflowWrap: "anywhere",
+} as const;
 
-export function StatusChip({ l }: { l: Live | undefined }) {
-  if (!l) return <Chip size="small" label="ไม่มีสัญญาณ" variant="outlined" />;
-  const s = linkState(l);
-  if (s === "offline") return <Chip size="small" label="ออฟไลน์" variant="outlined" />;
-  if (s === "stale") return <Chip size="small" label="สัญญาณขาด" color="warning" />;
-  if (l.kind === "rc") return <Chip size="small" label="ออนไลน์" color="success" variant="outlined" />;
-  const mode = l.mode_code != null ? (modeLabel[l.mode_code] ?? `โหมด ${l.mode_code}`) : l.airborne ? "บินอยู่" : "จอด";
-  return <Chip size="small" label={mode} color={l.airborne ? "primary" : "success"} variant={l.airborne ? "filled" : "outlined"} />;
+const LEVEL_COLOR = { 0: C2.accent, 1: C2.warn, 2: C2.danger } as const;
+const LEVEL_TEXT = { 0: "แจ้ง", 1: "เตือน", 2: "ร้ายแรง" } as const;
+
+function dotColor(l: Live | undefined): string {
+  const s = l ? linkState(l) : "offline";
+  if (!l || s === "offline") return "#64748B";
+  if (s === "stale") return C2.warn;
+  return l.airborne ? C2.ok : C2.accent;
 }
 
-const GROUPS = ["กำลังบิน", "พร้อมใช้งาน", "รีโมต", "ออฟไลน์"] as const;
+function LatestAlerts({ names }: { names: Map<string, string> }) {
+  const { data, isError } = useListAlertsInfiniteQuery(null, {
+    pollingInterval: 5000, skipPollingIfUnfocused: true, refetchOnMountOrArgChange: true,
+  });
+  const rows = data?.pages[0]?.items.slice(0, 5) ?? [];
+  if (!rows.length) {
+    return (
+      <Typography variant="caption" component="p" color="text.secondary" sx={{ m: 0, px: 1.5 }}>
+        {isError ? "โหลดแจ้งเตือนไม่ได้" : data ? "ยังไม่มีแจ้งเตือน" : "กำลังโหลด…"}
+      </Typography>
+    );
+  }
+  return (
+    <Box component="ul" sx={{ listStyle: "none", m: 0, px: 1.5, pb: 1.5 }}>
+      {rows.map((a) => (
+        <Box component="li" key={a.id} sx={{ ...logRow, gridTemplateColumns: "44px 12px minmax(0, 1fr)" }}>
+          <time dateTime={a.ts}>{new Date(a.ts).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</time>
+          <Box component="span" role="img" aria-label={LEVEL_TEXT[a.level]} sx={{ color: LEVEL_COLOR[a.level] }}>•</Box>
+          <span>{names.get(a.sn) ?? a.sn}: {a.message}</span>
+        </Box>
+      ))}
+    </Box>
+  );
+}
 
 interface Props {
   store: LiveStore;
-  devices: Device[];
+  /** Approved aircraft. */
+  aircraft: Device[];
+  names: Map<string, string>;
   selected: string | null;
   onSelect: (sn: string) => void;
 }
 
-/**
- * Device list beside the map: approved aircraft first, then controllers.
- * Approved devices that are not reporting are listed too, as offline.
- */
-export default function LivePanel({ store, devices, selected, onSelect }: Props) {
+/** Left of the map: approved aircraft, reporting or not, and the latest alerts. */
+export default function LivePanel({ store, aircraft, names, selected, onSelect }: Props) {
   useThrottledVersion(store, 500);
-  const bySN = new Map(devices.map((d) => [d.sn, d]));
-  const sns = new Set<string>([...devices.filter((d) => d.status === "active").map((d) => d.sn), ...store.all().map((l) => l.sn)]);
-  const rows = [...sns]
-    .map((sn) => ({ sn, d: bySN.get(sn), l: store.get(sn) }))
-    .sort((a, b) => {
-      const ka = (a.d?.kind ?? a.l?.kind) === "aircraft" ? 0 : 1;
-      const kb = (b.d?.kind ?? b.l?.kind) === "aircraft" ? 0 : 1;
-      const oa = a.l && linkState(a.l) !== "offline" ? 0 : 1;
-      const ob = b.l && linkState(b.l) !== "offline" ? 0 : 1;
-      return ka - kb || oa - ob || deviceName(a.d, a.sn).localeCompare(deviceName(b.d, b.sn));
-    });
-  const flying = store.all().filter((l) => l.kind === "aircraft" && l.airborne && linkState(l) !== "offline").length;
-
-  const groups = GROUPS.map((title) => ({
-    title,
-    rows: rows.filter(({ d, l }) => {
-      if (!l || linkState(l) === "offline") return title === "ออฟไลน์";
-      if ((d?.kind ?? l.kind) === "rc") return title === "รีโมต";
-      return title === (l.airborne ? "กำลังบิน" : "พร้อมใช้งาน");
-    }),
-  })).filter((g) => g.rows.length);
-
   return (
-    <Box sx={{ display: "flex", flexDirection: "column", height: "100%" }}>
-      <Box sx={{ px: 2.5, pt: 2.5, pb: 1.5 }}>
-        <Typography variant="h6" component="h1">ปฏิบัติการ</Typography>
-        <Typography variant="body2" color="text.secondary">
-          บินอยู่ {flying} ลำ · ทั้งหมด {rows.length} เครื่อง
-        </Typography>
-      </Box>
-      {rows.length === 0 && (
-        <Typography variant="body2" color="text.secondary" sx={{ px: 2.5, py: 2 }}>
-          ยังไม่มีอุปกรณ์ที่อนุมัติแล้ว เชื่อมรีโมตจาก Pilot 2 แล้วอนุมัติในหน้าอุปกรณ์
+    <>
+      <Box component="h1" sx={paneTitle}>โดรน</Box>
+      {aircraft.length === 0 && (
+        <Typography variant="body2" color="text.secondary" sx={{ px: 1.5, py: 1 }}>
+          ยังไม่มีโดรนที่อนุมัติแล้ว เชื่อมรีโมตจาก Pilot 2 แล้วอนุมัติในหน้า Fleet
         </Typography>
       )}
-      <Box sx={{ overflowY: "auto", flex: 1, px: 1.5, pb: 2 }}>
-        {groups.map((g) => (
-          <Box key={g.title} sx={{ mt: 1.5 }}>
-            <Typography variant="caption" component="h2" color="text.secondary" sx={{ m: 0, px: 1, pb: 0.5, fontWeight: 500 }}>{g.title}</Typography>
-            <List disablePadding>
-              {g.rows.map(({ sn, d, l }) => {
-                const kind = d?.kind ?? l?.kind;
-                const low = (l?.battery ?? 100) <= 25;
-                return (
-                  <ListItemButton
-                    key={sn}
-                    selected={sn === selected}
-                    onClick={() => onSelect(sn)}
-                    disabled={!l || l.lat == null}
-                    sx={{
-                      gap: 1.5, px: 1.5, py: 1, mb: 0.5, minHeight: 64, borderRadius: 1.25,
-                      "&.Mui-selected, &.Mui-selected:hover": { bgcolor: C2.raised },
-                      "&.Mui-disabled": { opacity: 0.65 },
-                    }}
-                  >
-                    {kind === "aircraft" ? (
-                      <FlightIcon fontSize="small" sx={{ color: l?.airborne ? C2.accent : C2.muted }} />
-                    ) : (
-                      <SettingsRemoteIcon fontSize="small" sx={{ color: C2.muted }} />
+      <Box component="ul" sx={{ listStyle: "none", m: 0, px: 0.75, py: 0.5 }}>
+        {aircraft.map((d) => {
+          const l = store.get(d.sn);
+          const online = !!l && linkState(l) !== "offline";
+          const fly = d.capability === "fly";
+          return (
+            <li key={d.sn}>
+              <ButtonBase
+                aria-pressed={d.sn === selected}
+                onClick={() => onSelect(d.sn)}
+                sx={{
+                  width: "100%", p: 1, borderRadius: 1, border: "1px solid transparent", textAlign: "left", fontFamily: "inherit",
+                  display: "grid", gridTemplateColumns: "10px minmax(0, 1fr) auto", gap: 1, alignItems: "center",
+                  "&:hover": { bgcolor: "rgba(0,180,216,.06)" },
+                  "&[aria-pressed=true]": { bgcolor: "rgba(0,180,216,.13)", borderColor: C2.line },
+                  "&.Mui-focusVisible": { outline: `2px solid ${C2.accent}`, outlineOffset: -2 },
+                }}
+              >
+                <Box component="span" sx={{ width: 10, height: 10, borderRadius: "50%", bgcolor: dotColor(l) }} />
+                <span>
+                  <Box component="span" sx={{ display: "block", fontSize: 16, fontWeight: 500, overflowWrap: "anywhere" }}>{names.get(d.sn)}</Box>
+                  <Box component="span" sx={{ display: "block", fontSize: 13, color: "text.secondary" }}>
+                    {d.model_name ?? d.model.name} · {stateText(l)}
+                    {online && l.battery != null && (
+                      <> · <Box component="span" sx={{ color: l.battery <= 25 ? "error.main" : undefined }}>แบต {l.battery}%</Box></>
                     )}
-                    <Box sx={{ flex: 1, minWidth: 0 }}>
-                      <Typography noWrap sx={{ fontWeight: 600, lineHeight: 1.4 }}>{deviceName(d, sn)}</Typography>
-                      <Typography variant="caption" color="text.secondary" component="div" noWrap>
-                        {sn}
-                        {d?.model_name && d.callsign ? ` · ${d.model_name}` : ""}
-                      </Typography>
-                      {l && kind === "rc" && d?.linked_sn && (
-                        <Typography variant="caption" color="text.secondary" component="div" noWrap>
-                          คู่กับ {deviceName(bySN.get(d.linked_sn), d.linked_sn)}
-                        </Typography>
-                      )}
-                    </Box>
-                    <Stack spacing={0.5} sx={{ alignItems: "flex-end", flexShrink: 0, fontVariantNumeric: "tabular-nums" }}>
-                      <StatusChip l={l} />
-                      {l && (
-                        <Typography variant="caption" color={low ? "error" : "text.secondary"}>
-                          {kind === "aircraft" && l.airborne ? `${fmt(l.elevation, "ม.")} · ` : ""}แบต {fmt(l.battery, "%")}
-                        </Typography>
-                      )}
-                    </Stack>
-                  </ListItemButton>
-                );
-              })}
-            </List>
-          </Box>
-        ))}
+                  </Box>
+                </span>
+                <Box component="span" sx={{
+                  fontSize: 12, px: 1, py: 0.125, borderRadius: 99, border: "1px solid", whiteSpace: "nowrap",
+                  color: fly ? C2.accent : "text.secondary", borderColor: fly ? C2.accent : C2.line,
+                }}>
+                  {capabilityLabel[d.capability]}
+                </Box>
+              </ButtonBase>
+            </li>
+          );
+        })}
       </Box>
-    </Box>
+      <Box component="h2" sx={paneTitle}>แจ้งเตือนล่าสุด</Box>
+      <LatestAlerts names={names} />
+    </>
   );
 }

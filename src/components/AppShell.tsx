@@ -2,39 +2,36 @@
 
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { Avatar, Badge, Box, ButtonBase, Tooltip, Typography } from "@mui/material";
-import MapIcon from "@mui/icons-material/Map";
-import FlightIcon from "@mui/icons-material/Flight";
-import PhotoLibraryIcon from "@mui/icons-material/PhotoLibrary";
-import VideocamIcon from "@mui/icons-material/Videocam";
-import TimelineIcon from "@mui/icons-material/Timeline";
-import WarningAmberIcon from "@mui/icons-material/WarningAmber";
-import PolylineIcon from "@mui/icons-material/Polyline";
-import FactCheckIcon from "@mui/icons-material/FactCheck";
-import SettingsIcon from "@mui/icons-material/Settings";
-import LogoutIcon from "@mui/icons-material/Logout";
-import { useLogoutMutation } from "@/features/auth/authApi";
+import { usePathname } from "next/navigation";
+import { Badge, Box, ButtonBase, SvgIcon, Tooltip } from "@mui/material";
 import { roleAtLeast, roleLabel, type Role } from "@/features/auth/types";
 import PendingNotice, { usePendingDevices } from "@/features/fleet/PendingNotice";
 import { useAppSelector } from "@/store/store";
 import { C2 } from "@/theme/theme";
+import TopBar from "./TopBar";
 
 const WIDTH = 88;
 // Map and list screens use the whole area; the others get a page margin.
 const EDGE_TO_EDGE = ["/live", "/flights", "/media", "/zones"];
 
-// Screens from the design doc. Only those with `ready` are built so far.
-const NAV: { href: string; label: string; icon: ReactNode; min: Role; ready?: boolean }[] = [
-  { href: "/live", label: "ปฏิบัติการ", icon: <MapIcon />, min: "viewer", ready: true },
-  { href: "/fleet", label: "อุปกรณ์", icon: <FlightIcon />, min: "viewer", ready: true },
-  { href: "/media", label: "รูปภาพ", icon: <PhotoLibraryIcon />, min: "viewer", ready: true },
-  { href: "/video", label: "ภาพสด", icon: <VideocamIcon />, min: "viewer", ready: true },
-  { href: "/flights", label: "เที่ยวบิน", icon: <TimelineIcon />, min: "viewer", ready: true },
-  { href: "/alerts", label: "แจ้งเตือน", icon: <WarningAmberIcon />, min: "viewer", ready: true },
-  { href: "/zones", label: "เขตบิน", icon: <PolylineIcon />, min: "admin", ready: true },
-  { href: "/audit", label: "Audit", icon: <FactCheckIcon />, min: "admin", ready: true },
-  { href: "/settings/users", label: "ผู้ใช้", icon: <SettingsIcon />, min: "admin", ready: true },
+/** Outline icons of the design doc's menu. */
+const icon = (paths: ReactNode) => (
+  <SvgIcon sx={{ fill: "none", stroke: "currentColor", strokeWidth: 1.7 }}>{paths}</SvgIcon>
+);
+
+// Screens from the design doc.
+const NAV: { href: string; label: string; icon: ReactNode; min: Role; newTab?: boolean }[] = [
+  { href: "/live", label: "ปฏิบัติการ", min: "viewer", icon: icon(<path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15" />) },
+  { href: "/fleet", label: "Fleet", min: "viewer", icon: icon(<><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 10h18M8 15h4" /></>) },
+  { href: "/media", label: "รูปภาพ", min: "viewer", icon: icon(<><rect x="3" y="5" width="18" height="14" rx="2" /><circle cx="9" cy="10" r="2" /><path d="M21 16l-5-5-8 8" /></>) },
+  { href: "/video", label: "ภาพสด", min: "viewer", icon: icon(<><rect x="2" y="6" width="14" height="12" rx="2" /><path d="M16 10l6-3v10l-6-3z" /></>) },
+  { href: "/flights", label: "เที่ยวบิน", min: "viewer", icon: icon(<path d="M3 17l6-6 4 4 8-8M14 7h7v7" />) },
+  { href: "/alerts", label: "แจ้งเตือน", min: "viewer", icon: icon(<path d="M12 3l10 18H2zM12 10v5M12 18v.5" />) },
+  { href: "/zones", label: "เขตบิน", min: "admin", icon: icon(<path d="M4 6l7-3 9 4-2 12-10 2zM9 10l5 4M14 10l-5 4" />) },
+  { href: "/audit", label: "Audit", min: "admin", icon: icon(<><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M9 8h6M9 12h6M9 16h4" /></>) },
+  // The page for DJI Pilot 2: it has no menu to come back with.
+  { href: "/pilot", label: "หน้า Pilot", min: "viewer", newTab: true, icon: icon(<><rect x="4" y="7" width="16" height="10" rx="3" /><circle cx="8" cy="12" r="1.5" /><circle cx="16" cy="12" r="1.5" /></>) },
+  { href: "/settings/users", label: "ตั้งค่า", min: "admin", icon: icon(<><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2" /></>) },
 ];
 
 const railItem = (selected: boolean) => ({
@@ -42,7 +39,7 @@ const railItem = (selected: boolean) => ({
   fontFamily: "inherit", fontSize: 12, fontWeight: 500, lineHeight: 1.5,
   color: selected ? "#5FD8F0" : "text.secondary",
   bgcolor: selected ? "#0E3A57" : "transparent",
-  "&:hover": { bgcolor: selected ? "#0E3A57" : C2.panel, color: selected ? "#5FD8F0" : "text.primary" },
+  "&:hover": { bgcolor: selected ? "#0E3A57" : C2.raised, color: selected ? "#5FD8F0" : "text.primary" },
   "&.Mui-focusVisible": { outline: `2px solid ${C2.accent}`, outlineOffset: -2 },
   "&.Mui-disabled": { opacity: 0.5 },
 });
@@ -50,77 +47,54 @@ const railItem = (selected: boolean) => ({
 export default function AppShell({ children }: { children: ReactNode }) {
   const user = useAppSelector((s) => s.auth.user);
   const path = usePathname();
-  const router = useRouter();
-  const [logout, { isLoading }] = useLogoutMutation();
   const pending = usePendingDevices();
 
-  const onLogout = async () => {
-    await logout();
-    router.replace("/login");
-  };
-
   return (
-    <Box sx={{ display: "flex", flexDirection: { xs: "column", md: "row" }, minHeight: "100vh" }}>
-      <Box
-        component="nav"
-        aria-label="เมนูหลัก"
-        sx={{
-          position: "sticky", top: 0, zIndex: "appBar", flexShrink: 0, boxSizing: "border-box",
-          width: { md: WIDTH }, height: { md: "100vh" }, p: 1, gap: 0.5, bgcolor: C2.bg,
-          display: "flex", flexDirection: { xs: "row", md: "column" }, alignItems: "center", overflow: "auto",
-          scrollbarWidth: "none",
-        }}
-      >
-        <Box sx={{ width: 72, py: 0.75, flexShrink: 0, textAlign: "center", lineHeight: 1.15 }}>
-          <Box sx={{ fontSize: 19, fontWeight: 600 }}>C2</Box>
-          <Box sx={{ fontSize: 11, fontWeight: 500, color: C2.accent }}>DJI POC</Box>
+    <Box sx={{ display: "flex", flexDirection: "column", minHeight: "100vh", height: { md: "100vh" } }}>
+      <TopBar />
+      <Box sx={{ flex: 1, minHeight: 0, display: "flex", flexDirection: { xs: "column", md: "row" } }}>
+        <Box
+          component="nav"
+          aria-label="เมนูหลัก"
+          sx={{
+            position: "sticky", top: 0, zIndex: "appBar", flexShrink: 0, boxSizing: "border-box",
+            width: { md: WIDTH }, p: 1, gap: 0.5, bgcolor: C2.panel, borderRight: { md: `1px solid ${C2.line}` },
+            display: "flex", flexDirection: { xs: "row", md: "column" }, alignItems: "center", overflow: "auto",
+            scrollbarWidth: "none",
+          }}
+        >
+          {NAV.map((n) => {
+            const allowed = roleAtLeast(user?.role, n.min);
+            const why = !allowed ? `ต้องเป็น ${roleLabel[n.min]}` : "";
+            const selected = path.startsWith(n.href);
+            const waiting = n.href === "/fleet" ? (pending?.length ?? 0) : 0;
+            const item = (
+              <ButtonBase
+                component={Link}
+                href={n.href}
+                target={n.newTab ? "_blank" : undefined}
+                disabled={!allowed}
+                aria-current={selected ? "page" : undefined}
+                sx={railItem(selected)}
+              >
+                <Badge badgeContent={waiting} color="warning" aria-label={waiting ? `รออนุมัติ ${waiting} เครื่อง` : undefined}>
+                  {n.icon}
+                </Badge>
+                {n.label}
+              </ButtonBase>
+            );
+            const tip = why || (waiting ? `รออนุมัติ ${waiting} เครื่อง` : "");
+            // Disabled items say why instead of disappearing (doc: UI แบบ C2).
+            return (
+              <Tooltip key={n.href} title={tip} placement="right">
+                <Box component="span" sx={{ flexShrink: 0 }}>{item}</Box>
+              </Tooltip>
+            );
+          })}
         </Box>
-        {NAV.map((n) => {
-          const allowed = roleAtLeast(user?.role, n.min);
-          const why = !n.ready ? "ยังไม่ได้ทำ (sprint ถัดไป)" : !allowed ? `ต้องเป็น ${roleLabel[n.min]}` : "";
-          const selected = path.startsWith(n.href);
-          const waiting = n.href === "/fleet" ? (pending?.length ?? 0) : 0;
-          const item = (
-            <ButtonBase
-              component={Link}
-              href={n.href}
-              disabled={!n.ready || !allowed}
-              aria-current={selected ? "page" : undefined}
-              sx={railItem(selected)}
-            >
-              <Badge badgeContent={waiting} color="warning" aria-label={waiting ? `รออนุมัติ ${waiting} เครื่อง` : undefined}>
-                {n.icon}
-              </Badge>
-              {n.label}
-            </ButtonBase>
-          );
-          const tip = why || (waiting ? `รออนุมัติ ${waiting} เครื่อง` : "");
-          // Disabled items say why instead of disappearing (doc: UI แบบ C2).
-          return (
-            <Tooltip key={n.href} title={tip} placement="right">
-              <Box component="span" sx={{ flexShrink: 0 }}>{item}</Box>
-            </Tooltip>
-          );
-        })}
-        <Box sx={{ flex: 1 }} />
-        {user && (
-          <Tooltip title={`${user.display_name} · ${roleLabel[user.role]}`} placement="right">
-            <Box sx={{ width: 72, flexShrink: 0, display: "flex", flexDirection: "column", alignItems: "center", gap: 0.25 }}>
-              <Avatar aria-hidden sx={{ width: 28, height: 28, fontSize: 14, fontWeight: 600, bgcolor: C2.raised, color: "text.primary" }}>
-                {user.display_name.charAt(0)}
-              </Avatar>
-              <Typography noWrap sx={{ maxWidth: "100%", fontSize: 12 }}>{user.display_name}</Typography>
-              <Typography noWrap sx={{ maxWidth: "100%", fontSize: 11, color: "text.secondary" }}>{roleLabel[user.role]}</Typography>
-            </Box>
-          </Tooltip>
-        )}
-        <ButtonBase onClick={onLogout} disabled={isLoading} sx={railItem(false)}>
-          <LogoutIcon />
-          ออกจากระบบ
-        </ButtonBase>
-      </Box>
-      <Box component="main" sx={{ flex: 1, minWidth: 0, bgcolor: C2.work, p: EDGE_TO_EDGE.some((h) => path.startsWith(h)) ? 0 : { xs: 2, md: 4 } }}>
-        {children}
+        <Box component="main" sx={{ flex: 1, minWidth: 0, overflow: { md: "auto" }, bgcolor: C2.work, p: EDGE_TO_EDGE.some((h) => path.startsWith(h)) ? 0 : { xs: 2, md: 4 } }}>
+          {children}
+        </Box>
       </Box>
       <PendingNotice pending={pending} />
     </Box>
