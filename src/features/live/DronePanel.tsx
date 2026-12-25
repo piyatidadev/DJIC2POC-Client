@@ -1,9 +1,9 @@
 "use client";
 
-import type { ReactNode } from "react";
 import { Alert, Box, Button, Tooltip, Typography } from "@mui/material";
 import { errorMessage } from "@/features/api/baseApi";
 import { roleAtLeast } from "@/features/auth/types";
+import ControlPanel from "@/features/control/ControlPanel";
 import type { Device } from "@/features/fleet/fleetApi";
 import { PROTOCOLS } from "@/features/video/players";
 import { useListStreamsQuery, useSetLensMutation, useStartLiveMutation, useStopLiveMutation } from "@/features/video/videoApi";
@@ -129,28 +129,6 @@ function Tile({ label, value, unit, wide, low }: { label: string; value: string;
   );
 }
 
-function Control({ device, online }: { device: Device; online: boolean }) {
-  const operator = roleAtLeast(useAppSelector((s) => s.auth.user?.role), "operator");
-  let text: ReactNode;
-  if (!online) text = "อุปกรณ์ออฟไลน์ ไม่มีคำสั่งที่ส่งได้";
-  else if (device.model.max_capability === "view") text = `${device.model.name} ควบคุมการบินหรือกล้องผ่าน cloud ไม่ได้ ดูสถานะ ภาพสด และรูปได้`;
-  else if (device.capability === "view") text = "ผู้ดูแลตั้งให้ลำนี้ดูอย่างเดียว เปลี่ยนได้ในหน้า Fleet";
-  else if (!operator) text = "ผู้ชมดูได้อย่างเดียว ต้องเป็นผู้ควบคุมจึงขอสิทธิ์ได้";
-  if (text) return <Typography variant="body2" color="text.secondary" sx={{ px: 1.5, pb: 1.5 }}>{text}</Typography>;
-
-  const payload = device.capability === "payload";
-  return (
-    <Box sx={{ px: 1.5, pb: 1.5, display: "grid", gap: 1 }}>
-      <Typography variant="body2" color="text.secondary">
-        {payload ? "รุ่นนี้คุมได้เฉพาะกล้องและ gimbal" : "ขอสิทธิ์ก่อน นักบินต้องกดยอมรับบนรีโมต"}
-      </Typography>
-      {/* Disabled until c2-server has the control module: never pretend to send a flight command. */}
-      <Button variant="contained" disabled aria-describedby="control-why">{payload ? "ขอสิทธิ์คุมกล้อง" : "ขอสิทธิ์ควบคุม"}</Button>
-      <Typography id="control-why" variant="caption" color="text.secondary">ยังใช้ไม่ได้: server ยังไม่มีโมดูลควบคุม (Sprint 3)</Typography>
-    </Box>
-  );
-}
-
 /** Right of the map: picture, readings, control and log of the selected aircraft. */
 export default function DronePanel({ store, device, names }: { store: LiveStore; device: Device | undefined; names: Map<string, string> }) {
   useThrottledVersion(store, 500);
@@ -177,7 +155,7 @@ export default function DronePanel({ store, device, names }: { store: LiveStore;
             <Tile label="พิกัด" value={pos ? `${pos[1].toFixed(5)}, ${pos[0].toFixed(5)}` : "–"} wide />
           </Box>
           <Box component="h2" sx={paneTitle}>ควบคุม</Box>
-          <Control device={device} online={online} />
+          <ControlPanel key={`control-${device.sn}`} store={store} device={device} l={l} />
         </>
       ) : (
         <Typography color="text.secondary" sx={{ px: 1.5, py: 5, textAlign: "center" }}>เลือกโดรนจากรายการหรือแผนที่เพื่อดูค่าสด</Typography>

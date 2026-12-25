@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import type { ExpressionSpecification, GeoJSONSource, Map as MlMap, Marker } from "maplibre-gl";
 import BaseMap from "@/components/map/BaseMap";
+import { activeTask } from "@/features/control/control";
 import type { MediaPoint } from "@/features/media/types";
 import { ZONE_KINDS, type Zone } from "@/features/zones/zones";
 import { C2 } from "@/theme/theme";
@@ -29,6 +30,10 @@ interface Props {
   photos: MediaPoint[];
   /** Position under the mouse. */
   onPointer: (lat: number, lng: number) => void;
+  /** Click on the map itself, not on an aircraft. */
+  onPick: (lat: number, lng: number) => void;
+  /** The point being confirmed. */
+  picked: { lat: number; lng: number } | null;
   handle: RefObject<LiveMapHandle | null>;
 }
 
@@ -38,6 +43,13 @@ interface AircraftMarker {
   text: HTMLElement;
   root: HTMLElement;
   home?: Marker;
+  target?: Marker;
+}
+
+function targetElement() {
+  const el = document.createElement("div");
+  el.className = "c2-target";
+  return el;
 }
 
 export const AIRCRAFT_SVG = `<svg viewBox="0 0 24 24" width="28" height="28"><path d="M12 2 L19 20 L12 16 L5 20 Z" fill="currentColor" stroke="#001528" stroke-width="1.5" stroke-linejoin="round"/></svg>`;
@@ -77,17 +89,19 @@ function trailPaint(selected: string | null) {
  * come straight from the LiveStore and are applied once per animation frame,
  * never through React state.
  */
-export default function LiveMap({ store, names, selected, onSelect, zones, photos, onPointer, handle }: Props) {
+export default function LiveMap({ store, names, selected, onSelect, zones, photos, onPointer, onPick, picked, handle }: Props) {
   const mapRef = useRef<MlMap | null>(null);
-  const [ready, setReady] = useState<{ map: MlMap; newMarker: (el: HTMLElement) => Marker } | null>(null);
+  const [ready, setReady] = useState<{ map: MlMap; newMarker: (el: HTMLElement, anchor?: "center") => Marker } | null>(null);
   const markers = useRef(new Map<string, AircraftMarker>());
   const namesRef = useRef(names);
   const selectRef = useRef(onSelect);
   const pointerRef = useRef(onPointer);
+  const pickRef = useRef(onPick);
   const selectedRef = useRef(selected);
   namesRef.current = names;
   selectRef.current = onSelect;
   pointerRef.current = onPointer;
+  pickRef.current = onPick;
   const fitted = useRef(false);
   const cleanup = useRef<(() => void) | null>(null);
 
@@ -144,12 +158,20 @@ export default function LiveMap({ store, names, selected, onSelect, zones, photo
     });
   }, [ready, photos]);
 
+  const [pickedLat, pickedLng] = [picked?.lat, picked?.lng];
+  useEffect(() => {
+    if (!ready || pickedLat == null || pickedLng == null) return;
+    const m = ready.newMarker(targetElement(), "center").setLngLat([pickedLng, pickedLat]).addTo(ready.map);
+    return () => void m.remove();
+  }, [ready, pickedLat, pickedLng]);
+
   const onLoad = async (map: MlMap) => {
     const { default: maplibregl } = await import("maplibre-gl");
     mapRef.current = map;
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     map.on("mousemove", (e) => pointerRef.current(e.lngLat.lat, e.lngLat.lng));
+    map.on("click", (e) => pickRef.current(e.lngLat.lat, e.lngLat.wrap().lng));
 
     map.addSource(ZONE_SOURCE, { type: "geojson", data: EMPTY });
     map.addLayer({
@@ -214,6 +236,14 @@ export default function LiveMap({ store, names, selected, onSelect, zones, photo
       m.icon.style.transform = `rotate(${l.heading ?? 0}deg)`;
       m.text.textContent = namesRef.current.get(l.sn) ?? l.sn;
       m.root.style.zIndex = "2";
+      const task = activeTask(store.control(l.sn));
+      if (task && (task.lat || task.lng)) { // 0,0: the server restarted and lost the point
+        m.target ??= new maplibregl.Marker({ element: targetElement() }).setLngLat([task.lng, task.lat]).addTo(map);
+        m.target.setLngLat([task.lng, task.lat]);
+      } else {
+        m.target?.remove();
+        m.target = undefined;
+      }
       const home = store.home(l.sn);
       if (!home) return;
       if (!m.home) {
@@ -263,6 +293,7 @@ export default function LiveMap({ store, names, selected, onSelect, zones, photo
         } else {
           markers.current.get(sn)?.marker.remove();
           markers.current.get(sn)?.home?.remove();
+          markers.current.get(sn)?.target?.remove();
           markers.current.delete(sn);
         }
       }
@@ -281,7 +312,7 @@ export default function LiveMap({ store, names, selected, onSelect, zones, photo
     }, 2000);
     for (const l of store.all()) dirty.add(l.sn);
     flush();
-    setReady({ map, newMarker: (element) => new maplibregl.Marker({ element, anchor: "top-left" }) });
+    setReady({ map, newMarker: (element, anchor) => new maplibregl.Marker({ element, anchor: anchor ?? "top-left" }) });
 
     cleanup.current = () => {
       unsubscribe();
@@ -290,6 +321,7 @@ export default function LiveMap({ store, names, selected, onSelect, zones, photo
       for (const m of markers.current.values()) {
         m.marker.remove();
         m.home?.remove();
+        m.target?.remove();
       }
       markers.current.clear();
       mapRef.current = null;
@@ -313,6 +345,10 @@ export default function LiveMap({ store, names, selected, onSelect, zones, photo
         "& .c2-home": {
           width: 18, height: 18, boxSizing: "border-box", borderRadius: "50%", border: `2px solid ${C2.warn}`, color: C2.warn,
           fontSize: 10, fontWeight: 600, display: "grid", placeItems: "center", pointerEvents: "none",
+        },
+        "& .c2-target": {
+          width: 22, height: 22, boxSizing: "border-box", borderRadius: "50%", border: `3px solid ${C2.accent}`, bgcolor: "rgba(0,21,40,.5)",
+          boxShadow: "0 0 0 2px #001528", pointerEvents: "none",
         },
         "& .c2-zone-label": {
           p: 0.75, fontSize: 12, whiteSpace: "nowrap", pointerEvents: "none", textShadow: "0 0 3px #001528, 0 0 3px #001528",

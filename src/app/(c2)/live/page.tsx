@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Box } from "@mui/material";
+import { canCommand } from "@/features/control/control";
+import FlyDialog from "@/features/control/FlyDialog";
 import { useListDevicesQuery } from "@/features/fleet/fleetApi";
 import DronePanel from "@/features/live/DronePanel";
 import LiveMap, { type LiveMapHandle } from "@/features/live/LiveMap";
@@ -11,6 +13,7 @@ import ZoneNotice from "@/features/live/ZoneNotice";
 import { useMediaPointsQuery } from "@/features/media/mediaApi";
 import { emptyFilter } from "@/features/media/types";
 import { useListZonesQuery } from "@/features/zones/zonesApi";
+import { useAppSelector } from "@/store/store";
 import { C2 } from "@/theme/theme";
 
 const PHOTOS = 40; // newest on the map, as in the design doc
@@ -25,6 +28,8 @@ const chip = {
 export default function LivePage() {
   const { live } = useLive();
   const [picked, setPicked] = useState<string | null>(null);
+  const username = useAppSelector((s) => s.auth.user?.username);
+  const [target, setTarget] = useState<{ sn: string; lat: number; lng: number } | null>(null);
   const mapHandle = useRef<LiveMapHandle | null>(null);
   const coords = useRef<HTMLSpanElement>(null);
   // Names and approval changes; positions come over the WebSocket.
@@ -74,6 +79,10 @@ export default function LivePage() {
         <Box sx={{ position: "absolute", inset: 0 }}>
           <LiveMap
             store={live} names={names} selected={selected} onSelect={select} zones={activeZones} photos={photos} handle={mapHandle}
+            picked={target}
+            onPick={(lat, lng) => {
+              if (selected && canCommand(live.control(selected), username)) setTarget({ sn: selected, lat, lng });
+            }}
             // Written straight to the page: the mouse moves too often for React state.
             onPointer={(lat, lng) => {
               if (coords.current) coords.current.textContent = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
@@ -90,6 +99,7 @@ export default function LivePage() {
       <Box sx={{ ...pane, order: { xs: 1, md: 0 }, borderLeft: { md: `1px solid ${C2.line}` } }}>
         <DronePanel store={live} device={device} names={names} />
       </Box>
+      {target && <FlyDialog store={live} {...target} name={names.get(target.sn) ?? target.sn} onClose={() => setTarget(null)} />}
       <ZoneNotice store={live} zones={activeZones} names={names} />
     </Box>
   );

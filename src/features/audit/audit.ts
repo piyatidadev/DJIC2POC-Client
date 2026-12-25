@@ -12,7 +12,7 @@ export interface AuditEntry {
   ip: string | null;
 }
 
-export type AuditType = "" | "auth" | "user" | "fleet" | "alert" | "zone" | "live" | "denied";
+export type AuditType = "" | "auth" | "user" | "fleet" | "alert" | "zone" | "live" | "control" | "denied";
 
 export interface AuditFilter {
   type: AuditType;
@@ -59,6 +59,11 @@ const ACTIONS: Record<string, { label: string; tone?: Tone }> = {
   "live.start": { label: "เปิดภาพสด" },
   "live.stop": { label: "ปิดภาพสด" },
   "live.lens": { label: "สลับเลนส์" },
+  "control.request": { label: "ขอสิทธิ์ควบคุม" },
+  "control.end": { label: "สิ้นสุดการควบคุม" },
+  "control.fly": { label: "สั่งบินไปจุด", tone: "warning" },
+  "control.command": { label: "ส่งคำสั่งควบคุม" },
+  "control.blocked": { label: "คำสั่งบินไม่ผ่านการตรวจ", tone: "error" },
   "zone.create": { label: "เพิ่มเขตบิน", tone: "success" },
   "zone.update": { label: "แก้ไขเขตบิน" },
   "zone.delete": { label: "ลบเขตบิน", tone: "warning" },

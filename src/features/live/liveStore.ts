@@ -1,3 +1,4 @@
+import { endText, type ControlSession } from "@/features/control/control";
 import { modeLabel, type Live, type LiveMessage } from "./types";
 
 /** A status older than this is shown as "no signal" even before the server says offline. */
@@ -35,6 +36,8 @@ export class LiveStore {
   private devices = new Map<string, Live>();
   private trails = new Map<string, { flight: string; points: Trail }>();
   private homes = new Map<string, LngLat>();
+  private controls = new Map<string, ControlSession>();
+  private controlEnds = new Map<string, string>();
   private listeners = new Set<(changed: string[]) => void>();
   private logId = 0;
   version = 0;
@@ -62,6 +65,20 @@ export class LiveStore {
   /** Where the aircraft took off, or stands now. */
   home(sn: string): LngLat | undefined {
     return this.homes.get(sn);
+  }
+
+  /** The open control session of an aircraft. */
+  control(sn: string): ControlSession | undefined {
+    return this.controls.get(sn);
+  }
+
+  allControls(): ControlSession[] {
+    return [...this.controls.values()];
+  }
+
+  /** Why the last session of an aircraft ended, until a new one starts. */
+  controlEnd(sn: string): string | undefined {
+    return this.controlEnds.get(sn);
   }
 
   /** Fills in the part of the current flight from before this page was opened. */
@@ -96,7 +113,9 @@ export class LiveStore {
         }
         this.addLog("↑", null, `snapshot · ${m.items.length} อุปกรณ์`);
         for (const l of m.items) this.put(l);
-        this.emit([...changed, ...keep]);
+        for (const sn of this.controls.keys()) keep.add(sn); // redraw also those that are gone
+        this.controls = new Map(m.controls?.map((c) => [c.aircraft_sn, c]));
+        this.emit([...changed, ...keep, ...this.controls.keys()]);
         break;
       }
       case "live":
@@ -104,6 +123,21 @@ export class LiveStore {
         this.put(m.data);
         this.emit([m.sn]);
         break;
+      case "control": {
+        const c = m.control;
+        const before = this.controls.get(m.sn);
+        if (c.state === "ended") {
+          this.controls.delete(m.sn);
+          this.controlEnds.set(m.sn, c.end_reason ?? "");
+          this.addLog("↑", m.sn, endText(c.end_reason));
+        } else {
+          this.controls.set(m.sn, c);
+          this.controlEnds.delete(m.sn);
+          if (before?.state !== c.state) this.addLog("↑", m.sn, c.state === "authorized" ? `${c.holder} ได้สิทธิ์ควบคุม` : `${c.holder} ขอสิทธิ์ควบคุม`);
+        }
+        this.emit([m.sn]);
+        break;
+      }
       case "offline": {
         const l = this.devices.get(m.sn);
         if (l) {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { canCommand, type ControlSession } from "@/features/control/control";
 import { LiveStore, TRAIL_MAX, compass, linkState, stateText } from "./liveStore";
 import type { Live } from "./types";
 
@@ -65,6 +66,23 @@ describe("LiveStore", () => {
     s.apply({ type: "live", sn: "AC1", data: ac({}) });
     expect(s.received).toBe(3);
     expect(s.log.map((e) => e.text)).toEqual(["ลงจอดแล้ว", "ออนไลน์", "ออฟไลน์", "ขึ้นบิน", "snapshot · 1 อุปกรณ์"]);
+  });
+
+  it("follows who has control, also across a reconnect", () => {
+    const s = new LiveStore();
+    const c: ControlSession = { id: "c1", aircraft_sn: "AC1", rc_sn: "RC1", holder: "op", state: "requested", started_at: "" };
+    s.apply({ type: "control", sn: "AC1", control: c });
+    expect(canCommand(s.control("AC1"), "op")).toBe(false);
+    s.apply({ type: "control", sn: "AC1", control: { ...c, state: "authorized" } });
+    expect(canCommand(s.control("AC1"), "op")).toBe(true);
+    expect(canCommand(s.control("AC1"), "other")).toBe(false);
+    s.apply({ type: "control", sn: "AC1", control: { ...c, state: "ended", end_reason: "pilot_revoked" } });
+    expect(s.control("AC1")).toBeUndefined();
+    expect(s.controlEnd("AC1")).toBe("pilot_revoked");
+    s.apply({ type: "snapshot", items: [ac({})], controls: [{ ...c, state: "authorized" }] });
+    expect(s.control("AC1")?.holder).toBe("op");
+    s.apply({ type: "snapshot", items: [ac({})] });
+    expect(s.control("AC1")).toBeUndefined();
   });
 
   it("names the state and the heading", () => {

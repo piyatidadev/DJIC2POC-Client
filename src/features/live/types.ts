@@ -1,3 +1,5 @@
+import type { ControlSession } from "@/features/control/control";
+
 /** Live status of one device, as c2-server sends it (telemetry domain.Live). */
 export interface Live {
   sn: string;
@@ -22,9 +24,10 @@ export interface Live {
 
 /** Server → browser WebSocket messages (GET /api/v1/ws). */
 export type LiveMessage =
-  | { type: "snapshot"; items: Live[] }
+  | { type: "snapshot"; items: Live[]; controls?: ControlSession[] }
   | { type: "live"; sn: string; data: Live }
-  | { type: "offline"; sn: string };
+  | { type: "offline"; sn: string }
+  | { type: "control"; sn: string; control: ControlSession };
 
 /** Aircraft mode_code → Thai label (DJI Cloud API). */
 export const modeLabel: Record<number, string> = {

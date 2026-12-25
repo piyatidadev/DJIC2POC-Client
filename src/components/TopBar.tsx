@@ -6,6 +6,7 @@ import { Box, Button, Menu, MenuItem } from "@mui/material";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import { useLogoutMutation } from "@/features/auth/authApi";
 import { roleLabel } from "@/features/auth/types";
+import { useListDevicesQuery } from "@/features/fleet/fleetApi";
 import { useLive } from "@/features/live/LiveProvider";
 import { useAppSelector } from "@/store/store";
 import { C2 } from "@/theme/theme";
@@ -13,6 +14,7 @@ import { C2 } from "@/theme/theme";
 /** Connection, live messages per second and the clock; ticks once a second. */
 function Status() {
   const { live, conn } = useLive();
+  const { data: devices } = useListDevicesQuery();
   const [now, setNow] = useState<{ time: string; rate: number } | null>(null);
   const last = useRef(live.received);
 
@@ -25,12 +27,13 @@ function Status() {
   }, [live]);
 
   const open = conn === "open";
+  const holders = live.allControls().filter((c) => c.state === "authorized")
+    .map((c) => `${c.holder} → ${devices?.find((d) => d.sn === c.aircraft_sn)?.callsign || c.aircraft_sn}`);
   return (
     <Box sx={{ display: "flex", flexWrap: "wrap", columnGap: 1.75, fontSize: 14, color: "text.secondary", fontVariantNumeric: "tabular-nums", "& b": { fontWeight: 500 } }}>
       <span role="status">ข้อมูลสด <Box component="b" sx={{ color: open ? C2.ok : C2.warn }}>{open ? "เชื่อมต่อ" : "กำลังเชื่อมต่อ…"}</Box></span>
       <span>osd/วิ <Box component="b" sx={{ color: C2.ok }}>{now?.rate ?? 0}</Box></span>
-      {/* Nobody can take control until the control module exists. */}
-      <span>ผู้คุม: <Box component="b" sx={{ color: "text.primary" }}>ไม่มี</Box></span>
+      <span>ผู้คุม: <Box component="b" sx={{ color: "text.primary" }}>{holders.join(", ") || "ไม่มี"}</Box></span>
       <span>{now?.time}</span>
     </Box>
   );

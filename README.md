@@ -7,7 +7,7 @@ Toolkit + RTK Query. Backend and deployment:
 > The design doc lists React 18; Next.js 15's App Router requires React 19,
 > so this repo uses 19.
 
-## Status (Sprint 1, part 1)
+## Status
 
 - Login page, session restore from the refresh cookie, logout
 - App shell: top bar (connection, osd/s, clock, user menu) and the C2 menu;
@@ -20,8 +20,10 @@ Toolkit + RTK Query. Backend and deployment:
 - Operations page `/live` (every role), laid out as the design doc's mock:
   approved aircraft and the latest alerts on the left; the live map with
   tracks, takeoff points, active zones and the 40 newest photos; and the
-  selected aircraft's picture, readings and event log on the right. The
-  control button is disabled until c2-server has that module
+  selected aircraft's picture, readings, control panel and event log on the right
+- Click-to-fly on `/live` (operators): ask the pilot for control, click the map,
+  confirm height and speed after the server's checks; stop, return home, photo.
+  Tested with the simulator only
 - Flights page `/flights` (every role): past flights, and for each one its track,
   height graph and a slider to replay it
 - Fleet page `/fleet` (every role; changes are admin only): pairing codes with
@@ -33,7 +35,7 @@ Toolkit + RTK Query. Backend and deployment:
 - Alerts page `/alerts` (every role; operators acknowledge): HMS alarms and
   other device events, filtered by level, refreshed every 5 s
 - Zones page `/zones` (admin): draw, edit, switch on or off and delete allowed
-  and no-fly areas. Nothing checks them until click-to-fly exists
+  and no-fly areas. Click-to-fly refuses to fly without an allowed zone
 - Audit page `/audit` (admin): who did what and when, filtered by type, user
   and time
 - Pilot 2 H5 page `/pilot` (no login; opened inside DJI Pilot 2 on the
@@ -52,6 +54,13 @@ second, so 5 updates/s per aircraft do not re-render React.
 In `npm run dev` the WebSocket goes straight to c2-server
 (`NEXT_PUBLIC_WS_ORIGIN` in `.env.development`), because Next.js rewrites
 do not carry WebSockets; behind Traefik it is the same origin.
+
+## Click-to-fly
+
+`src/features/control`. The server owns every rule: sessions arrive over the
+WebSocket into `LiveStore`, and the dialog only shows the result of
+`POST /control/sessions/{id}/check`. A command without an answer is shown as
+unknown and never sent again by the page.
 
 ## Live video
 
