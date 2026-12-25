@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Badge, Box, ButtonBase, SvgIcon, Tooltip } from "@mui/material";
+import { useHasUnackedAlertsQuery } from "@/features/alerts/alertsApi";
 import { roleAtLeast, roleLabel, type Role } from "@/features/auth/types";
 import PendingNotice, { usePendingDevices } from "@/features/fleet/PendingNotice";
 import { useAppSelector } from "@/store/store";
@@ -48,6 +49,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const user = useAppSelector((s) => s.auth.user);
   const path = usePathname();
   const pending = usePendingDevices();
+  const { data: unacked = false } = useHasUnackedAlertsQuery(undefined, { pollingInterval: 5000, skipPollingIfUnfocused: true });
 
   return (
     <Box sx={{ display: "flex", flexDirection: "column", minHeight: "100vh", height: { md: "100vh" } }}>
@@ -68,6 +70,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
             const why = !allowed ? `ต้องเป็น ${roleLabel[n.min]}` : "";
             const selected = path.startsWith(n.href);
             const waiting = n.href === "/fleet" ? (pending?.length ?? 0) : 0;
+            const alerting = n.href === "/alerts" && unacked;
+            const notice = waiting ? `รออนุมัติ ${waiting} เครื่อง` : alerting ? "มีแจ้งเตือนรอรับทราบ" : "";
             const item = (
               <ButtonBase
                 component={Link}
@@ -77,13 +81,13 @@ export default function AppShell({ children }: { children: ReactNode }) {
                 aria-current={selected ? "page" : undefined}
                 sx={railItem(selected)}
               >
-                <Badge badgeContent={waiting} color="warning" aria-label={waiting ? `รออนุมัติ ${waiting} เครื่อง` : undefined}>
+                <Badge badgeContent={alerting ? 1 : waiting} variant={alerting ? "dot" : "standard"} color={alerting ? "error" : "warning"} aria-label={notice || undefined}>
                   {n.icon}
                 </Badge>
                 {n.label}
               </ButtonBase>
             );
-            const tip = why || (waiting ? `รออนุมัติ ${waiting} เครื่อง` : "");
+            const tip = why || notice;
             // Disabled items say why instead of disappearing (doc: UI แบบ C2).
             return (
               <Tooltip key={n.href} title={tip} placement="right">

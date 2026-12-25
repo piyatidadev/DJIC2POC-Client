@@ -53,7 +53,7 @@ function dotColor(l: Live | undefined): string {
 }
 
 function LatestAlerts({ names }: { names: Map<string, string> }) {
-  const { data, isError } = useListAlertsInfiniteQuery(null, {
+  const { data, isError } = useListAlertsInfiniteQuery({}, {
     pollingInterval: 5000, skipPollingIfUnfocused: true, refetchOnMountOrArgChange: true,
   });
   const rows = data?.pages[0]?.items.slice(0, 5) ?? [];
