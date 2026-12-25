@@ -29,7 +29,7 @@ test:
     - npm test
     - npm run build
 
-image:
+build-image:
   stage: build
   image: docker:27
   services: [docker:27-dind]
